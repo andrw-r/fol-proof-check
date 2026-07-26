@@ -46,9 +46,10 @@ class FOLParser:
         # Conjunction - replace &, *, ^ with ∧
         text = re.sub(r'[&*^]', '∧', text)
         
-        # Disjunction - replace standalone v/V with ∨ (preserve variable names)
-        text = re.sub(r'\bv\b', '∨', text)  # Word-boundary protected
-        text = re.sub(r'\bV\b', '∨', text)  # Word-boundary protected
+        # Disjunction - replace v/V in operator contexts
+        # Handles cases like PvQ, (P)v(Q), P v Q, etc.
+        text = re.sub(r'(?<=[A-Z0-9\)\s])v(?=[A-Z0-9\(\s])|\bv\b', '∨', text)
+        text = re.sub(r'(?<=[A-Z0-9\)\s])V(?=[A-Z0-9\(\s])|\bV\b', '∨', text)
         
         # Conditional
         text = re.sub(r'(=>|⊃|->|>)', '→', text)
