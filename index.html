@@ -30,6 +30,9 @@
             white-space: pre-wrap;
             min-height: 60px;
         }
+        #result-card:empty {
+            display: none;  /* Hide result container when empty */
+        }
         .proof-row {
             display: flex;
             align-items: center;
@@ -95,7 +98,7 @@
             </div>
         </wired-card>
         
-        <wired-card>
+        <wired-card id="result-card">
             <div id="result"></div>
         </wired-card>
     </div>
@@ -103,7 +106,6 @@
     <script>
         // Global proof state
         const proofState = [];
-        let nextLineNum = 1;
         
         // DOM elements
         const proofBuilder = document.getElementById('proof-builder');
@@ -114,9 +116,7 @@
         
         // Add a new proof line
         function addProofLine(depth = 0) {
-            const lineNum = nextLineNum++;
             const line = {
-                line_num: lineNum,
                 formula: '',
                 rule: 'PREMISE',
                 refs: '',
@@ -137,7 +137,7 @@
                 row.dataset.index = index;
                 
                 row.innerHTML = `
-                    <div class="line-number">${line.line_num}.</div>
+                    <div class="line-number">${index + 1}.</div>
                     <input type="text" class="formula-input" 
                            value="${line.formula}" 
                            placeholder="Formula"
@@ -175,9 +175,9 @@
         
         // Convert proof state to text format for API
         function proofStateToText() {
-            return proofState.map(line => {
+            return proofState.map((line, index) => {
                 const refs = line.rule !== 'PREMISE' && line.refs ? ` ${line.refs}` : '';
-                return `${line.line_num}. ${line.formula} | ${line.rule}${refs}`;
+                return `${index + 1}. ${line.formula} | ${line.rule}${refs}`;
             }).join('\n');
         }
         
@@ -199,6 +199,7 @@
         verifyBtn.addEventListener('click', async () => {
             const proofText = proofStateToText();
             resultDiv.textContent = "Verifying...";
+            resultCard.style.display = 'block';  // Show result card
             
             try {
                 const response = await fetch('/api/verify', {
@@ -245,6 +246,9 @@
         
         // Initialize with first line
         addProofLine();
+        
+        // Hide result card initially
+        resultCard.style.display = 'none';
     </script>
 </body>
 </html>
