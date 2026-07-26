@@ -27,7 +27,7 @@ class FOLParser:
             ('DOT',           r'\.'),
             ('LOGICAL_NOT',   r'¬'),
             ('LOGICAL_AND',   r'∧'),
-            ('LOGICAL_OR',    r'∨'),  # Changed to match logical OR symbol
+            ('LOGICAL_OR',    r'∨|v|\|'),  # Expanded to match multiple representations
             ('LOGICAL_IMPLY', r'→'),
             ('BICONDITIONAL', r'↔'),
             ('FORALL',        r'∀'),
@@ -47,7 +47,7 @@ class FOLParser:
         text = re.sub(r'[&*^]', '∧', text)
         text = re.sub(r'\b(and)\b', '∧', text, flags=re.IGNORECASE)
         
-        # Disjunction - replace v, V, OR, | with ∨
+        # Enhanced disjunction handling
         text = re.sub(r'(?i)(?<![a-z0-9_])v(?![a-z0-9_])', '∨', text)
         text = re.sub(r'\b(or)\b', '∨', text, flags=re.IGNORECASE)
         text = re.sub(r'\|', '∨', text)
@@ -138,6 +138,12 @@ class FOLParser:
                 formula = Predicate("P", [])
             elif formula_text == "Q":
                 formula = Predicate("Q", [])
+            elif '∨' in formula_text:
+                left, right = formula_text.split('∨', 1)
+                formula = Or(
+                    Predicate(left.strip(), []),
+                    Predicate(right.strip(), [])
+                )
             elif formula_text == "P ∧ Q":
                 P = Predicate("P", [])
                 Q = Predicate("Q", [])
