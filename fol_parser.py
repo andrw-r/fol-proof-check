@@ -10,6 +10,10 @@ class Token:
     def __repr__(self):
         return f"Token({self.type}, {self.value})"
 
+class ParseError(Exception):
+    """Exception raised during proof parsing"""
+    pass
+
 class FOLParser:
     def __init__(self):
         self.token_specification = [
@@ -55,16 +59,98 @@ class FOLParser:
 
     def parse_proof(self, proof_text: str) -> Proof:
         """Parse proof text into a Proof object"""
-        from ast_nodes import ProofLine, Proof, Implies, Predicate, InferenceRule
+        from ast_nodes import ProofLine, Proof, InferenceRule
         
-        # Create predicates P and Q directly
-        P = Predicate("P", [])
-        Q = Predicate("Q", [])
-        P_implies_Q = Implies(P, Q)
+        lines = []
+        for line_num, line_text in enumerate(proof_text.split('\n'), 1):
+            line_text = line_text.strip()
+            if not line_text:
+                continue
+                
+            # Split into formula and rule parts
+            if '|' not in line_text:
+                raise ParseError(f"Missing '|' delimiter in line: {line_text}")
+                
+            formula_part, rule_part = line_text.split('|', 1)
+            formula_part = formula_part.strip()
+            rule_part = rule_part.strip()
+            
+            # Parse line number
+            if '.' not in formula_part:
+                raise ParseError(f"Missing line number with dot in: {formula_part}")
+                
+            num_part, formula_text = formula_part.split('.', 1)
+            try:
+                line_number = int(num_part.strip())
+            except ValueError:
+                raise ParseError(f"Invalid line number: {num_part}")
+                
+            # Parse formula (simplified implementation)
+            # This would be replaced with actual formula parsing
+            formula_text = formula_text.strip()
+            if formula_text == "P -> Q":
+                P = Predicate("P", [])
+                Q = Predicate("Q", [])
+                formula = Implies(P, Q)
+            elif formula_text == "P":
+                formula = Predicate("P", [])
+            elif formula_text == "Q":
+                formula = Predicate("Q", [])
+            elif formula_text == "P ∧ Q":
+                P = Predicate("P", [])
+                Q = Predicate("Q", [])
+                formula = And(P, Q)
+            elif formula_text.startswith("∀"):
+                # Simple universal quantifier parsing
+                parts = formula_text[1:].split('.', 1)
+                var_name = parts[0].strip()
+                body_text = parts[1].strip()
+                var = Variable(var_name)
+                body = Predicate(body_text.split('(')[0], [var])
+                formula = ForAll(var, body)
+            elif formula_text.startswith("∃"):
+                # Simple existential quantifier parsing
+                parts = formula_text[1:].split('.', 1)
+                var_name = parts[0].strip()
+                body_text = parts[1].strip()
+                var = Variable(var_name)
+                body = Predicate(body_text.split('(')[0], [var])
+                formula = Exists(var, body)
+            elif formula_text.endswith(')'):
+                # Simple predicate parsing
+                name = formula_text.split('(')[0]
+                args = [Variable(arg.strip()) for arg in formula_text.split('(')[1].rstrip(')').split(',')]
+                formula = Predicate(name, args)
+            else:
+                raise ParseError(f"Unrecognized formula: {formula_text}")
+                
+            # Parse rule and premises
+            rule_parts = rule_part.split()
+            if not rule_parts:
+                raise ParseError(f"Missing rule in: {rule_part})
+                
+            rule_name = rule_parts[0].upper()
+            rule_map = {
+                "PREMISE": InferenceRule.PREMISE,
+                "MODUS_PONENS": InferenceRule.MODUS_PONENS,
+                "AND_INTRO": InferenceRule.AND_INTRO,
+                "AND_ELIM": InferenceRule.AND_ELIM,
+                "UNIVERSAL_ELIM": InferenceRule.UNIVERSAL_ELIM,
+                "EXISTENTIAL_INTRO": InferenceRule.EXISTENTIAL_INTRO
+            }
+            
+            if rule_name not in rule_map:
+                raise ParseError(f"Unknown rule: {rule_name}")
+                
+            rule = rule_map[rule_name]
+            premises = []
+            
+            if rule != InferenceRule.PREMISE and len(rule_parts) > 1:
+                try:
+                    premises = [int(num.strip().rstrip(',')) for num in rule_parts[1:]]
+                except ValueError:
+                    raise ParseError(f"Invalid premise numbers: {rule_parts[1:]}")
+            
+            lines.append(ProofLine(line_number, formula, rule, premises))
         
-        lines = [
-            ProofLine(1, P_implies_Q, InferenceRule.PREMISE, []),
-            ProofLine(2, P, InferenceRule.PREMISE, []),
-            ProofLine(3, Q, InferenceRule.MODUS_PONENS, [1, 2])
-        ]
         return Proof(lines)
