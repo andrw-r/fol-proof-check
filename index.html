@@ -6,7 +6,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Architects+Daughter&display=swap" rel="stylesheet">
     <script type="module" src="https://unpkg.com/wired-elements?module"></script>
     <style>
-        /* Add Fitch bar styling */
+        /* Fitch bar styling */
         .fitch-bar {
             position: absolute;
             left: 0;
@@ -14,6 +14,13 @@
             bottom: 0;
             width: 2px;
             background-color: #333;
+            z-index: -1; /* Ensure bars appear behind content */
+        }
+
+        .proof-row-container {
+            position: relative;
+            margin-left: 28px; /* Base indentation */
+            padding-left: 10px;
         }
         body {
             font-family: 'Architects Daughter', cursive;
@@ -148,27 +155,22 @@
         function renderProof() {
             proofBuilder.innerHTML = '';
             
-            // Track current depth for Fitch bars
-            let currentBarDepth = -1;
-            
             proofState.forEach((line, index) => {
+                const container = document.createElement('div');
+                container.className = 'proof-row-container';
+                container.style.marginLeft = `${line.depth * 28}px`;
+                
+                // Add Fitch bars for each depth level
+                for (let d = 1; d <= line.depth; d++) {
+                    const bar = document.createElement('div');
+                    bar.className = 'fitch-bar';
+                    bar.style.left = `${(d - 1) * 28}px`;
+                    container.appendChild(bar);
+                }
+                
                 const row = document.createElement('div');
                 row.className = 'proof-row';
                 row.dataset.index = index;
-                
-                // Apply visual nesting with Fitch bars
-                row.style.position = 'relative';
-                row.style.marginLeft = `${line.depth * 28}px`;
-                row.style.paddingLeft = '10px';
-                
-                // Add Fitch bar if needed
-                if (line.depth > 0 && line.depth > currentBarDepth) {
-                    const bar = document.createElement('div');
-                    bar.className = 'fitch-bar';
-                    bar.style.left = `${(line.depth - 1) * 28}px`;
-                    row.appendChild(bar);
-                    currentBarDepth = line.depth;
-                }
                 
                 row.innerHTML = `
                     <div class="line-number">${index + 1}.</div>
@@ -203,7 +205,8 @@
                     renderProof();
                 });
                 
-                proofBuilder.appendChild(row);
+                container.appendChild(row);
+                proofBuilder.appendChild(container);
             });
         }
         
