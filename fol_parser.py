@@ -43,11 +43,12 @@ class FOLParser:
         # Negation
         text = re.sub(r'[~\-]', '¬', text)
         
-        # Conjunction
-        text = re.sub(r'[&·*]', '∧', text)
+        # Conjunction - replace &, *, ^ with ∧
+        text = re.sub(r'[&*^]', '∧', text)
         
-        # Disjunction
-        text = re.sub(r'[v]', '∨', text)
+        # Disjunction - replace standalone v/V with ∨ (preserve variable names)
+        text = re.sub(r'\bv\b', '∨', text)  # Word-boundary protected
+        text = re.sub(r'\bV\b', '∨', text)  # Word-boundary protected
         
         # Conditional
         text = re.sub(r'(=>|⊃|->|>)', '→', text)
@@ -56,7 +57,7 @@ class FOLParser:
         text = re.sub(r'(≡|<->|<>)', '↔', text)
         
         # Contradiction
-        text = re.sub(r'(XX|#)', '⊥', text)
+        text = re.sub(r'(XX|#|\bbottom\b)', '⊥', text)
         
         # Quantifiers
         text = re.sub(r'\bforall\b', '∀', text)
@@ -64,12 +65,9 @@ class FOLParser:
         text = re.sub(r'\\V|/\\\\', '∀', text)
         text = re.sub(r'\\3|\\\\/', '∃', text)
         
-        # Prefix quantifiers
-        text = re.sub(r'\bAx\b', '∀x', text)
-        text = re.sub(r'\bEx\b', '∃x', text)
-        text = re.sub(r'\(Ax\)', '∀x', text)
-        text = re.sub(r'\(Ex\)', '∃x', text)
-        text = re.sub(r'\(x\)', '∀x', text)
+        # Prefix quantifiers - handle Ax, (Ax), Ex, (Ex) patterns
+        text = re.sub(r'\(?A([a-z])\)?', r'∀\1', text)  # Ax -> ∀x
+        text = re.sub(r'\(?E([a-z])\)?', r'∃\1', text)  # Ex -> ∃x
         
         return text
 
