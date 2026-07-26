@@ -1,5 +1,4 @@
 from ast_nodes import Term, Formula, Variable, Constant, Function, Predicate, Not, And, Or, Implies, ForAll, Exists
-from typing import Set, Union, List
 
 class VariableCaptureError(Exception):
     """Raised when substitution would cause variable capture"""

@@ -1,4 +1,3 @@
-import pytest
 from ast_nodes import *
 from checker import verify_proof
 from substitution import substitute_formula  # Added import for substitution

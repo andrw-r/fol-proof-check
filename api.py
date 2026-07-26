@@ -4,7 +4,6 @@ from pydantic import BaseModel
 from fol_parser import FOLParser
 from ast_nodes import Proof
 from checker import verify_proof
-import os
 
 app = FastAPI()
 
