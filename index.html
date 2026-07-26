@@ -53,16 +53,25 @@
                     body: JSON.stringify({ proof_text: proofText })
                 });
                 
+                if (!response.ok) {
+                    // Handle HTTP errors
+                    const errorData = await response.json();
+                    resultDiv.textContent = `❌ Error: ${errorData.detail || response.statusText}`;
+                    return;
+                }
+                
                 const data = await response.json();
                 
                 if (data.valid) {
                     resultDiv.textContent = "✅ Proof is valid!";
                 } else {
+                    // Safely handle undefined errors array
+                    const errors = data.errors || [];
                     resultDiv.textContent = "❌ Proof is invalid:\n" + 
-                        data.errors.join('\n');
+                        errors.join('\n');
                 }
             } catch (error) {
-                resultDiv.textContent = "Error: " + error;
+                resultDiv.textContent = "❌ Network error: " + error.message;
             }
         });
     </script>
