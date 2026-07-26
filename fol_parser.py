@@ -25,18 +25,57 @@ class FOLParser:
             ('RPAR',          r'\)'),
             ('COMMA',         r','),
             ('DOT',           r'\.'),
-            ('LOGICAL_AND',   r'&|∧'),
-            ('LOGICAL_OR',    r'\||∨'),
-            ('LOGICAL_NOT',   r'~|¬'),
-            ('LOGICAL_IMPLY', r'->|→'),
-            ('FORALL',        r'forall|∀'),
-            ('EXISTS',        r'exists|∃'),
+            ('LOGICAL_NOT',   r'¬'),
+            ('LOGICAL_AND',   r'∧'),
+            ('LOGICAL_OR',    r'∨'),
+            ('LOGICAL_IMPLY', r'→'),
+            ('BICONDITIONAL', r'↔'),
+            ('FORALL',        r'∀'),
+            ('EXISTS',        r'∃'),
+            ('CONTRADICTION', r'⊥'),
             ('WHITESPACE',    r'\s+'),
         ]
         self.token_regex = '|'.join(f'(?P<{pair[0]}>{pair[1]})' for pair in self.token_specification)
         self.token_pattern = re.compile(self.token_regex)
 
+    def _normalize_shorthands(self, text: str) -> str:
+        """Replace various logical symbol shorthands with canonical forms"""
+        # Negation
+        text = re.sub(r'[~\-]', '¬', text)
+        
+        # Conjunction
+        text = re.sub(r'[&·*]', '∧', text)
+        
+        # Disjunction
+        text = re.sub(r'[v]', '∨', text)
+        
+        # Conditional
+        text = re.sub(r'(=>|⊃|->|>)', '→', text)
+        
+        # Biconditional
+        text = re.sub(r'(≡|<->|<>)', '↔', text)
+        
+        # Contradiction
+        text = re.sub(r'(XX|#)', '⊥', text)
+        
+        # Quantifiers
+        text = re.sub(r'\bforall\b', '∀', text)
+        text = re.sub(r'\bexists\b', '∃', text)
+        text = re.sub(r'\\V|/\\\\', '∀', text)
+        text = re.sub(r'\\3|\\\\/', '∃', text)
+        
+        # Prefix quantifiers
+        text = re.sub(r'\bAx\b', '∀x', text)
+        text = re.sub(r'\bEx\b', '∃x', text)
+        text = re.sub(r'\(Ax\)', '∀x', text)
+        text = re.sub(r'\(Ex\)', '∃x', text)
+        text = re.sub(r'\(x\)', '∀x', text)
+        
+        return text
+
     def _tokenize(self, text: str) -> List[Token]:
+        # Normalize text first
+        text = self._normalize_shorthands(text)
         tokens = []
         for match in self.token_pattern.finditer(text):
             token_type = match.lastgroup
@@ -59,6 +98,9 @@ class FOLParser:
 
     def parse_proof(self, proof_text: str) -> Proof:
         """Parse proof text into a Proof object"""
+        # Normalize the entire proof text first
+        proof_text = self._normalize_shorthands(proof_text)
+        
         from ast_nodes import (
             ProofLine, Proof, InferenceRule,
             Predicate, Implies, And, Variable,
