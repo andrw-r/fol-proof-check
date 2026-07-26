@@ -51,3 +51,20 @@ class FOLParser:
     def parse_proof_line(self, text: str) -> Optional[object]:
         # TODO: Implement proof line parsing
         pass
+
+    def parse_proof(self, proof_text: str) -> Proof:
+        """Parse proof text into a Proof object"""
+        # This is a simplified implementation that would need to be expanded
+        # to handle real proof parsing. For now, we'll return a mock proof.
+        from ast_nodes import ProofLine, Proof, Implies, Predicate, InferenceRule
+        from test_proofs import pred, impl
+        
+        # Mock implementation - would be replaced with actual parsing logic
+        P = pred("P")
+        Q = pred("Q")
+        lines = [
+            ProofLine(1, impl(P, Q), InferenceRule.PREMISE, []),
+            ProofLine(2, P, InferenceRule.PREMISE, []),
+            ProofLine(3, Q, InferenceRule.MODUS_PONENS, [1, 2])
+        ]
+        return Proof(lines)

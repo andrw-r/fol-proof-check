@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Proof Checker</title>
+    <link href="https://fonts.googleapis.com/css2?family=Architects+Daughter&display=swap" rel="stylesheet">
+    <script type="module" src="https://unpkg.com/wired-elements?module"></script>
+    <style>
+        body {
+            font-family: 'Architects Daughter', cursive;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            background-color: #f0f0f0;
+            margin: 0;
+        }
+        wired-card {
+            padding: 20px;
+            width: 80%;
+            max-width: 600px;
+        }
+        wired-textarea {
+            width: 100%;
+            margin-bottom: 20px;
+        }
+        #result {
+            margin-top: 20px;
+            white-space: pre-wrap;
+        }
+    </style>
+</head>
+<body>
+    <wired-card>
+        <h2>Proof Checker</h2>
+        <wired-textarea id="proof-input" placeholder="Enter your proof here..."></wired-textarea>
+        <wired-button id="verify-btn">Verify Proof</wired-button>
+        <div id="result"></div>
+    </wired-card>
+    
+    <script>
+        document.getElementById('verify-btn').addEventListener('click', async () => {
+            const proofText = document.getElementById('proof-input').value;
+            const resultDiv = document.getElementById('result');
+            resultDiv.textContent = "Verifying...";
+            
+            try {
+                const response = await fetch('/api/verify', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ proof_text: proofText })
+                });
+                
+                const data = await response.json();
+                
+                if (data.valid) {
+                    resultDiv.textContent = "✅ Proof is valid!";
+                } else {
+                    resultDiv.textContent = "❌ Proof is invalid:\n" + 
+                        data.errors.join('\n');
+                }
+            } catch (error) {
+                resultDiv.textContent = "Error: " + error;
+            }
+        });
+    </script>
+</body>
+</html>
