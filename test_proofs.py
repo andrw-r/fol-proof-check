@@ -169,4 +169,4 @@ def test_variable_capture_error():
     valid, errors = verify_proof(proof)
     assert not valid
     assert len(errors) > 0
-    assert "Variable capture" in errors[0]
+    assert "captured" in errors[0]
