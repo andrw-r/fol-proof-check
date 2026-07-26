@@ -100,7 +100,7 @@ class FOLParser:
         """Parse proof text into a Proof object"""
         from ast_nodes import (
             ProofLine, Proof, InferenceRule,
-            Predicate, Implies, And, Variable,
+            Predicate, Implies, And, Or, Variable,
             ForAll, Exists
         )
         
