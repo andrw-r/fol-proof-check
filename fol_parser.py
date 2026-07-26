@@ -59,7 +59,11 @@ class FOLParser:
 
     def parse_proof(self, proof_text: str) -> Proof:
         """Parse proof text into a Proof object"""
-        from ast_nodes import ProofLine, Proof, InferenceRule
+        from ast_nodes import (
+            ProofLine, Proof, InferenceRule,
+            Predicate, Implies, And, Variable,
+            ForAll, Exists
+        )
         
         lines = []
         for line_num, line_text in enumerate(proof_text.split('\n'), 1):
