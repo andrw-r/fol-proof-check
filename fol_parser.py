@@ -1,5 +1,6 @@
 import re
 from typing import List, Tuple, Optional
+from ast_nodes import Proof
 
 class Token:
     def __init__(self, type: str, value: str):
