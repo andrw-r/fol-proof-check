@@ -6,6 +6,15 @@
     <link href="https://fonts.googleapis.com/css2?family=Architects+Daughter&display=swap" rel="stylesheet">
     <script type="module" src="https://unpkg.com/wired-elements?module"></script>
     <style>
+        /* Add Fitch bar styling */
+        .fitch-bar {
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 2px;
+            background-color: #333;
+        }
         body {
             font-family: 'Architects Daughter', cursive;
             display: flex;
@@ -135,20 +144,30 @@
             return line;
         }
         
-        // Render all proof lines
+        // Render all proof lines with proper Fitch bars
         function renderProof() {
             proofBuilder.innerHTML = '';
+            
+            // Track current depth for Fitch bars
+            let currentBarDepth = -1;
             
             proofState.forEach((line, index) => {
                 const row = document.createElement('div');
                 row.className = 'proof-row';
                 row.dataset.index = index;
                 
-                // Apply visual nesting
-                row.style.marginLeft = `${line.depth * 24}px`;
-                if (line.depth > 0) {
-                    row.style.borderLeft = '2px solid #222';
-                    row.style.paddingLeft = '15px';
+                // Apply visual nesting with Fitch bars
+                row.style.position = 'relative';
+                row.style.marginLeft = `${line.depth * 28}px`;
+                row.style.paddingLeft = '10px';
+                
+                // Add Fitch bar if needed
+                if (line.depth > 0 && line.depth > currentBarDepth) {
+                    const bar = document.createElement('div');
+                    bar.className = 'fitch-bar';
+                    bar.style.left = `${(line.depth - 1) * 28}px`;
+                    row.appendChild(bar);
+                    currentBarDepth = line.depth;
                 }
                 
                 row.innerHTML = `
@@ -188,11 +207,19 @@
             });
         }
         
-        // Convert proof state to text format for API
+        // Convert proof state to text format with safe refs parsing
         function proofStateToText() {
             return proofState.map((line, index) => {
-                const refs = line.rule !== 'PREMISE' && line.refs ? ` ${line.refs}` : '';
-                return `${index + 1}. ${line.formula} | ${line.rule}${refs}`;
+                // Safely parse refs input
+                let refsStr = '';
+                if (line.rule !== 'PREMISE' && line.refs) {
+                    // Extract numbers from refs input
+                    const refNumbers = line.refs.match(/\d+/g);
+                    if (refNumbers && refNumbers.length > 0) {
+                        refsStr = ' ' + refNumbers.join(', ');
+                    }
+                }
+                return `${index + 1}. ${line.formula} | ${line.rule}${refsStr}`;
             }).join('\n');
         }
         
@@ -215,6 +242,7 @@
             endSubproofBtn.disabled = currentDepth === 0;
         });
         
+        // Improved verification handler
         verifyBtn.addEventListener('click', async () => {
             const proofText = proofStateToText();
             resultDiv.textContent = "Verifying...";
@@ -227,18 +255,26 @@
                     body: JSON.stringify({ proof_text: proofText })
                 });
                 
-                const data = await response.json();
+                let resultMessage = "";
                 
-                if (response.ok) {
-                    if (data.valid) {
-                        resultDiv.textContent = "✅ Proof is valid!";
-                    } else {
-                        resultDiv.innerHTML = "❌ Proof is invalid:<br>" + 
-                            (data.errors || []).join('<br>');
+                if (!response.ok) {
+                    try {
+                        const errorData = await response.json();
+                        resultMessage = `❌ Error: ${errorData.error || 'Unknown server error'}`;
+                    } catch {
+                        resultMessage = `❌ HTTP Error: ${response.status} ${response.statusText}`;
                     }
                 } else {
-                    resultDiv.innerHTML = `❌ Error: ${data.error || 'Unknown error'}`;
+                    const data = await response.json();
+                    if (data.valid) {
+                        resultMessage = "✅ Proof is valid!";
+                    } else {
+                        const errors = data.errors || [];
+                        resultMessage = "❌ Proof is invalid:<br>" + errors.join('<br>');
+                    }
                 }
+                
+                resultDiv.innerHTML = resultMessage;
             } catch (error) {
                 resultDiv.innerHTML = "❌ Network error: " + error.message;
             }
