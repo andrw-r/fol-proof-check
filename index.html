@@ -6,21 +6,21 @@
     <link href="https://fonts.googleapis.com/css2?family=Architects+Daughter&display=swap" rel="stylesheet">
     <script type="module" src="https://unpkg.com/wired-elements?module"></script>
     <style>
-        /* Fitch bar styling */
-        .fitch-bar {
-            position: absolute;
-            left: 0;
-            top: 0;
-            bottom: 0;
-            width: 2px;
-            background-color: #333;
-            z-index: -1; /* Ensure bars appear behind content */
-        }
-
+        /* Updated Fitch bar styling */
         .proof-row-container {
             position: relative;
-            margin-left: 28px; /* Base indentation */
-            padding-left: 10px;
+            margin-bottom: 8px;
+        }
+        
+        .proof-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .subproof-indent {
+            border-left: 2px solid #222;
+            padding-left: 12px;
         }
         body {
             font-family: 'Architects Daughter', cursive;
@@ -137,14 +137,15 @@
         const endSubproofBtn = document.getElementById('end-subproof-btn');
         const verifyBtn = document.getElementById('verify-btn');
         const resultDiv = document.getElementById('result');
+        const resultCard = document.getElementById('result-card');
         
         // Add a new proof line
-        function addProofLine(depth = 0) {
+        function addProofLine() {
             const line = {
                 formula: '',
                 rule: 'PREMISE',
                 refs: '',
-                depth: depth
+                depth: currentDepth
             };
             proofState.push(line);
             renderProof();
@@ -158,34 +159,33 @@
             proofState.forEach((line, index) => {
                 const container = document.createElement('div');
                 container.className = 'proof-row-container';
-                container.style.marginLeft = `${line.depth * 28}px`;
-                
-                // Add Fitch bars for each depth level
-                for (let d = 1; d <= line.depth; d++) {
-                    const bar = document.createElement('div');
-                    bar.className = 'fitch-bar';
-                    bar.style.left = `${(d - 1) * 28}px`;
-                    container.appendChild(bar);
-                }
                 
                 const row = document.createElement('div');
                 row.className = 'proof-row';
                 row.dataset.index = index;
+                
+                // Apply visual nesting
+                const indentPx = line.depth * 24;
+                const borderStyle = line.depth > 0 ? 'border-left: 2px solid #222; padding-left: 12px;' : '';
+                row.setAttribute('style', `margin-left: ${indentPx}px; ${borderStyle} margin-bottom: 8px; display: flex; align-items: center; gap: 8px;`);
                 
                 row.innerHTML = `
                     <div class="line-number">${index + 1}.</div>
                     <input type="text" class="formula-input" 
                            value="${line.formula}" 
                            placeholder="Formula"
-                           data-field="formula">
+                           data-field="formula"
+                           id="formula-${index}">
                     <input type="text" class="rule-input" 
                            value="${line.rule}" 
                            placeholder="Rule"
-                           data-field="rule">
+                           data-field="rule"
+                           id="rule-${index}">
                     <input type="text" class="refs-input" 
                            value="${line.refs}" 
                            placeholder="Refs"
-                           data-field="refs">
+                           data-field="refs"
+                           id="refs-${index}">
                     <button class="delete-btn">✕</button>
                 `;
                 
@@ -208,6 +208,9 @@
                 container.appendChild(row);
                 proofBuilder.appendChild(container);
             });
+            
+            // Update END SUBPROOF button state
+            endSubproofBtn.disabled = currentDepth === 0;
         }
         
         // Convert proof state to text format with safe refs parsing
@@ -247,15 +250,40 @@
         
         // Improved verification handler
         verifyBtn.addEventListener('click', async () => {
-            const proofText = proofStateToText();
-            resultDiv.textContent = "Verifying...";
-            resultCard.style.display = 'block';
-            
             try {
+                const payload = proofState.map((line, idx) => {
+                    // Safely read values from inputs
+                    const formulaInput = document.getElementById(`formula-${idx}`);
+                    const ruleInput = document.getElementById(`rule-${idx}`);
+                    const refsInput = document.getElementById(`refs-${idx}`);
+                    
+                    const formula = formulaInput ? formulaInput.value.trim() : (line.formula || '');
+                    const rule = ruleInput ? ruleInput.value.trim() : (line.rule || 'PREMISE');
+                    const refsRaw = refsInput ? refsInput.value.trim() : (line.refs || '');
+                    
+                    // Safely convert refs
+                    const refs = refsRaw 
+                        ? refsRaw.split(',').map(s => parseInt(s.trim(), 10)).filter(n => !isNaN(n))
+                        : [];
+                    
+                    return {
+                        line_num: idx + 1,
+                        formula: formula,
+                        rule: rule,
+                        refs: refs,
+                        depth: line.depth || 0
+                    };
+                });
+                
+                resultDiv.textContent = "Verifying...";
+                resultCard.style.display = 'block';
+                
                 const response = await fetch('/api/verify', {
                     method: 'POST',
                     headers: {'Content-Type': 'application/json'},
-                    body: JSON.stringify({ proof_text: proofText })
+                    body: JSON.stringify({ proof_text: payload.map(l => 
+                        `${l.line_num}. ${l.formula} | ${l.rule}${l.refs.length ? ' ' + l.refs.join(', ') : ''}`
+                    ).join('\n')})
                 });
                 
                 let resultMessage = "";
@@ -279,7 +307,7 @@
                 
                 resultDiv.innerHTML = resultMessage;
             } catch (error) {
-                resultDiv.innerHTML = "❌ Network error: " + error.message;
+                resultDiv.innerHTML = "❌ Client Error: " + error.message;
             }
         });
         
