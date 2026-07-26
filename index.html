@@ -20,11 +20,26 @@
             width: 80%;
             max-width: 600px;
         }
-        wired-textarea {
+        #result {
+            margin-top: 20px;
+            white-space: pre-wrap;
+        }
+        textarea#proof-input {
             width: 100%;
-            min-height: 150px;
-            display: block;
+            box-sizing: border-box;
+            font-family: 'Architects Daughter', cursive;
+            font-size: 1rem;
+            padding: 0.75rem;
+            border: 2px solid #222;
+            border-radius: 255px 15px 225px 15px/15px 225px 15px 255px; /* Sketchy hand-drawn border effect */
+            background: #fff;
+            outline: none;
+            resize: vertical;
             margin: 1rem 0;
+        }
+        textarea#proof-input:focus {
+            border-color: #000;
+            box-shadow: 2px 2px 0px #222;
         }
         #result {
             margin-top: 20px;
@@ -35,7 +50,10 @@
 <body>
     <wired-card>
         <h2>Proof Checker</h2>
-        <wired-textarea id="proof-input" placeholder="Enter your proof here..."></wired-textarea>
+        <textarea 
+            id="proof-input" 
+            rows="8"
+            placeholder="1. P -> Q | PREMISE&#10;2. P | PREMISE&#10;3. Q | MODUS_PONENS 1, 2"></textarea>
         <wired-button id="verify-btn">Verify Proof</wired-button>
         <div id="result"></div>
     </wired-card>
