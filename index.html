@@ -11,57 +11,193 @@
             display: flex;
             justify-content: center;
             align-items: center;
-            height: 100vh;
+            min-height: 100vh;
             background-color: #f0f0f0;
             margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+        .container {
+            width: 90%;
+            max-width: 800px;
         }
         wired-card {
             padding: 20px;
-            width: 80%;
-            max-width: 600px;
+            margin-bottom: 20px;
         }
         #result {
             margin-top: 20px;
             white-space: pre-wrap;
+            min-height: 60px;
         }
-        textarea#proof-input {
-            width: 100%;
-            box-sizing: border-box;
+        .proof-row {
+            display: flex;
+            align-items: center;
+            margin-bottom: 10px;
+            padding: 8px;
+            transition: all 0.2s;
+        }
+        .proof-row.subproof {
+            border-left: 2px solid #222;
+            padding-left: 15px;
+            margin-left: 10px;
+        }
+        .line-number {
+            width: 40px;
+            text-align: center;
+            font-weight: bold;
+        }
+        .formula-input, .rule-input, .refs-input {
             font-family: 'Architects Daughter', cursive;
-            font-size: 1rem;
-            padding: 0.75rem;
-            border: 2px solid #222;
-            border-radius: 255px 15px 225px 15px/15px 225px 15px 255px; /* Sketchy hand-drawn border effect */
+            padding: 8px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            margin: 0 5px;
             background: #fff;
-            outline: none;
-            resize: vertical;
-            margin: 1rem 0;
         }
-        textarea#proof-input:focus {
-            border-color: #000;
-            box-shadow: 2px 2px 0px #222;
+        .formula-input {
+            flex: 3;
         }
-        #result {
+        .rule-input {
+            flex: 2;
+        }
+        .refs-input {
+            flex: 1;
+            max-width: 100px;
+        }
+        .action-buttons {
+            display: flex;
+            gap: 10px;
             margin-top: 20px;
-            white-space: pre-wrap;
+        }
+        .delete-btn {
+            background: #ff6b6b;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            padding: 5px 10px;
+            cursor: pointer;
         }
     </style>
 </head>
 <body>
-    <wired-card>
-        <h2>Proof Checker</h2>
-        <textarea 
-            id="proof-input" 
-            rows="8"
-            placeholder="1. P -> Q | PREMISE&#10;2. P | PREMISE&#10;3. Q | MODUS_PONENS 1, 2"></textarea>
-        <wired-button id="verify-btn">Verify Proof</wired-button>
-        <div id="result"></div>
-    </wired-card>
+    <div class="container">
+        <wired-card>
+            <h2>Proof Builder</h2>
+            <div id="proof-builder">
+                <!-- Proof rows will be dynamically inserted here -->
+            </div>
+            
+            <div class="action-buttons">
+                <wired-button id="new-line-btn">+ NEW LINE</wired-button>
+                <wired-button id="new-subproof-btn">+ NEW SUBPROOF</wired-button>
+                <wired-button id="verify-btn">VERIFY PROOF</wired-button>
+            </div>
+        </wired-card>
+        
+        <wired-card>
+            <div id="result"></div>
+        </wired-card>
+    </div>
     
     <script>
-        document.getElementById('verify-btn').addEventListener('click', async () => {
-            const proofText = document.getElementById('proof-input').value;
-            const resultDiv = document.getElementById('result');
+        // Global proof state
+        const proofState = [];
+        let nextLineNum = 1;
+        
+        // DOM elements
+        const proofBuilder = document.getElementById('proof-builder');
+        const newLineBtn = document.getElementById('new-line-btn');
+        const newSubproofBtn = document.getElementById('new-subproof-btn');
+        const verifyBtn = document.getElementById('verify-btn');
+        const resultDiv = document.getElementById('result');
+        
+        // Add a new proof line
+        function addProofLine(depth = 0) {
+            const lineNum = nextLineNum++;
+            const line = {
+                line_num: lineNum,
+                formula: '',
+                rule: 'PREMISE',
+                refs: '',
+                depth: depth
+            };
+            proofState.push(line);
+            renderProof();
+            return line;
+        }
+        
+        // Render all proof lines
+        function renderProof() {
+            proofBuilder.innerHTML = '';
+            
+            proofState.forEach((line, index) => {
+                const row = document.createElement('div');
+                row.className = `proof-row ${line.depth > 0 ? 'subproof' : ''}`;
+                row.dataset.index = index;
+                
+                row.innerHTML = `
+                    <div class="line-number">${line.line_num}.</div>
+                    <input type="text" class="formula-input" 
+                           value="${line.formula}" 
+                           placeholder="Formula"
+                           data-field="formula">
+                    <input type="text" class="rule-input" 
+                           value="${line.rule}" 
+                           placeholder="Rule"
+                           data-field="rule">
+                    <input type="text" class="refs-input" 
+                           value="${line.refs}" 
+                           placeholder="Refs"
+                           data-field="refs">
+                    <button class="delete-btn">✕</button>
+                `;
+                
+                // Add input handlers
+                const inputs = row.querySelectorAll('input');
+                inputs.forEach(input => {
+                    input.addEventListener('input', (e) => {
+                        const field = e.target.dataset.field;
+                        proofState[index][field] = e.target.value;
+                    });
+                });
+                
+                // Add delete handler
+                const deleteBtn = row.querySelector('.delete-btn');
+                deleteBtn.addEventListener('click', () => {
+                    proofState.splice(index, 1);
+                    renderProof();
+                });
+                
+                proofBuilder.appendChild(row);
+            });
+        }
+        
+        // Convert proof state to text format for API
+        function proofStateToText() {
+            return proofState.map(line => {
+                const refs = line.rule !== 'PREMISE' && line.refs ? ` ${line.refs}` : '';
+                return `${line.line_num}. ${line.formula} | ${line.rule}${refs}`;
+            }).join('\n');
+        }
+        
+        // Event listeners
+        newLineBtn.addEventListener('click', () => {
+            const lastDepth = proofState.length > 0 
+                ? proofState[proofState.length - 1].depth 
+                : 0;
+            addProofLine(lastDepth);
+        });
+        
+        newSubproofBtn.addEventListener('click', () => {
+            const lastDepth = proofState.length > 0 
+                ? proofState[proofState.length - 1].depth 
+                : 0;
+            addProofLine(lastDepth + 1);
+        });
+        
+        verifyBtn.addEventListener('click', async () => {
+            const proofText = proofStateToText();
             resultDiv.textContent = "Verifying...";
             
             try {
@@ -74,15 +210,16 @@
                 });
                 
                 if (!response.ok) {
-                    // Handle HTTP errors
                     const errorData = await response.json();
-                    
                     let detailMsg = 'Server error';
+                    
                     if (errorData.detail) {
                         if (typeof errorData.detail === 'string') {
                             detailMsg = errorData.detail;
                         } else if (Array.isArray(errorData.detail)) {
-                            detailMsg = errorData.detail.map(err => err.msg || JSON.stringify(err)).join(', ');
+                            detailMsg = errorData.detail.map(err => 
+                                err.msg || JSON.stringify(err)
+                            ).join(', ');
                         } else {
                             detailMsg = JSON.stringify(errorData.detail);
                         }
@@ -97,7 +234,6 @@
                 if (data.valid) {
                     resultDiv.textContent = "✅ Proof is valid!";
                 } else {
-                    // Safely handle undefined errors array
                     const errors = data.errors || [];
                     resultDiv.innerHTML = "❌ Proof is invalid:<br>" + 
                         errors.join('<br>');
@@ -106,6 +242,9 @@
                 resultDiv.innerHTML = "❌ Network error: " + error.message;
             }
         });
+        
+        // Initialize with first line
+        addProofLine();
     </script>
 </body>
 </html>
