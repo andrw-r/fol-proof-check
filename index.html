@@ -257,7 +257,9 @@
                     const ruleInput = document.getElementById(`rule-${idx}`);
                     const refsInput = document.getElementById(`refs-${idx}`);
                     
-                    const formula = formulaInput ? formulaInput.value.trim() : (line.formula || '');
+                    const formula = normalizeFormula(
+                        formulaInput ? formulaInput.value.trim() : (line.formula || '')
+                    );
                     const rule = ruleInput ? ruleInput.value.trim() : (line.rule || 'PREMISE');
                     const refsRaw = refsInput ? refsInput.value.trim() : (line.refs || '');
                     
@@ -311,6 +313,18 @@
             }
         });
         
+        // Formula normalization helper
+        function normalizeFormula(str) {
+            return str
+                .replace(/->|=>/g, '→')
+                .replace(/<->|<=>/g, '↔')
+                .replace(/\bAND\b|&|\^/gi, '∧')
+                .replace(/(\W|^)(v|V)(\W|$)/g, '$1∨$3')
+                .replace(/\bOR\b|\|/gi, '∨')
+                .replace(/~/g, '¬')
+                .trim();
+        }
+
         // Initialize with first line
         addProofLine();
         

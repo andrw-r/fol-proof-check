@@ -41,31 +41,33 @@ class FOLParser:
     def _normalize_shorthands(self, text: str) -> str:
         """Replace various logical symbol shorthands with canonical forms"""
         # Negation
-        text = re.sub(r'[~\-]', '¬', text)
+        text = re.sub(r'[~!]', '¬', text)
         
-        # Conjunction - replace &, *, ^ with ∧
+        # Conjunction - replace &, *, ^, AND with ∧
         text = re.sub(r'[&*^]', '∧', text)
+        text = re.sub(r'\b(and)\b', '∧', text, flags=re.IGNORECASE)
         
-        # Disjunction - replace standalone 'v' or 'V' with logical OR symbol
-        text = re.sub(r'\bv\b', '∨', text)
-        text = re.sub(r'\bV\b', '∨', text)
+        # Disjunction - replace v, V, OR, | with ∨
+        text = re.sub(r'(?i)(?<![a-z0-9_])v(?![a-z0-9_])', '∨', text)
+        text = re.sub(r'\b(or)\b', '∨', text, flags=re.IGNORECASE)
+        text = re.sub(r'\|', '∨', text)
         
         # Conditional
         text = re.sub(r'(=>|⊃|->|>)', '→', text)
         
         # Biconditional
-        text = re.sub(r'(≡|<->|<>)', '↔', text)
+        text = re.sub(r'(≡|<->|<=>)', '↔', text)
         
         # Contradiction
         text = re.sub(r'(XX|#|\bbottom\b)', '⊥', text)
         
         # Quantifiers
-        text = re.sub(r'\bforall\b', '∀', text)
-        text = re.sub(r'\bexists\b', '∃', text)
+        text = re.sub(r'\bforall\b', '∀', text, flags=re.IGNORECASE)
+        text = re.sub(r'\bexists\b', '∃', text, flags=re.IGNORECASE)
         text = re.sub(r'\\V|/\\\\', '∀', text)
         text = re.sub(r'\\3|\\\\/', '∃', text)
         
-        # Prefix quantifiers - handle Ax, (Ax), Ex, (Ex) patterns
+        # Prefix quantifiers
         text = re.sub(r'\(?A([a-z])\)?', r'∀\1', text)  # Ax -> ∀x
         text = re.sub(r'\(?E([a-z])\)?', r'∃\1', text)  # Ex -> ∃x
         
