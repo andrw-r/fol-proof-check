@@ -127,7 +127,7 @@ class FOLParser:
             # Parse rule and premises
             rule_parts = rule_part.split()
             if not rule_parts:
-                raise ParseError(f"Missing rule in: {rule_part})
+                raise ParseError(f"Missing rule in: {rule_part}")
                 
             rule_name = rule_parts[0].upper()
             rule_map = {
