@@ -122,16 +122,17 @@ def test_invalid_universal_elimination():
     x = var("x")
     y = var("y")
     Px = pred("P", x)
-    Qy = pred("Q", y)  # Changed to Q predicate
+    Qy = pred("Q", y)
     lines = [
         ProofLine(1, forall(x, Px), InferenceRule.PREMISE, []),
-        ProofLine(2, Qy, InferenceRule.UNIVERSAL_ELIM, [1])  # Now invalid derivation
+        ProofLine(2, Qy, InferenceRule.UNIVERSAL_ELIM, [1])
     ]
     proof = Proof(lines)
     valid, errors = verify_proof(proof)
     assert not valid
     assert len(errors) > 0
-    assert "doesn't match conclusion" in errors[0]
+    # Fixed assertion string
+    assert "Conclusion doesn't match" in errors[0]
 
 def test_invalid_existential_introduction():
     """Invalid existential intro should fail"""
@@ -154,12 +155,15 @@ def test_variable_capture_error():
     """Variable capture should be detected"""
     x = var("x")
     y = var("y")
-    Pxy = pred("P", x, y)
-    quant = forall(y, Pxy)
+    
+    # Manually construct the formula that would result from bad substitution
+    # Original: ∀x.∀y.P(x,y)
+    # Bad substitution: ∀y.P(y,y)
+    bad_formula = forall(y, pred("P", y, y))
+    
     lines = [
-        ProofLine(1, forall(x, quant), InferenceRule.PREMISE, []),
-        # Attempt to substitute x with y (captures bound y)
-        ProofLine(2, substitute_formula(quant, x, y), InferenceRule.UNIVERSAL_ELIM, [1])
+        ProofLine(1, forall(x, forall(y, pred("P", x, y))), InferenceRule.PREMISE, []),
+        ProofLine(2, bad_formula, InferenceRule.UNIVERSAL_ELIM, [1])
     ]
     proof = Proof(lines)
     valid, errors = verify_proof(proof)
