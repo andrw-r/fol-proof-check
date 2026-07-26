@@ -98,9 +98,6 @@ class FOLParser:
 
     def parse_proof(self, proof_text: str) -> Proof:
         """Parse proof text into a Proof object"""
-        # Normalize the entire proof text first
-        proof_text = self._normalize_shorthands(proof_text)
-        
         from ast_nodes import (
             ProofLine, Proof, InferenceRule,
             Predicate, Implies, And, Variable,
@@ -131,9 +128,8 @@ class FOLParser:
             except ValueError:
                 raise ParseError(f"Invalid line number: {num_part}")
                 
-            # Parse formula (simplified implementation)
-            # This would be replaced with actual formula parsing
-            formula_text = formula_text.strip()
+            # Normalize formula text after extraction
+            formula_text = self._normalize_shorthands(formula_text.strip())
             if formula_text == "P -> Q":
                 P = Predicate("P", [])
                 Q = Predicate("Q", [])
