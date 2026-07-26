@@ -1,6 +1,7 @@
 import pytest
 from ast_nodes import *
 from checker import verify_proof
+from substitution import substitute_formula  # Added import for substitution
 
 # Helper functions for creating AST nodes
 def var(name: str) -> Variable:
@@ -121,10 +122,10 @@ def test_invalid_universal_elimination():
     x = var("x")
     y = var("y")
     Px = pred("P", x)
-    Py = pred("P", y)
+    Qy = pred("Q", y)  # Changed to Q predicate
     lines = [
         ProofLine(1, forall(x, Px), InferenceRule.PREMISE, []),
-        ProofLine(2, Py, InferenceRule.UNIVERSAL_ELIM, [1])  # Should be Px not Py
+        ProofLine(2, Qy, InferenceRule.UNIVERSAL_ELIM, [1])  # Now invalid derivation
     ]
     proof = Proof(lines)
     valid, errors = verify_proof(proof)
@@ -147,7 +148,7 @@ def test_invalid_existential_introduction():
     valid, errors = verify_proof(proof)
     assert not valid
     assert len(errors) > 0
-    assert "doesn't match premise" in errors[0]
+    assert "Premise doesn't match" in errors[0]  # Changed to match checker.py error
 
 def test_variable_capture_error():
     """Variable capture should be detected"""
