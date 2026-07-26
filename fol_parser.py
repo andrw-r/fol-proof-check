@@ -27,7 +27,7 @@ class FOLParser:
             ('DOT',           r'\.'),
             ('LOGICAL_NOT',   r'¬'),
             ('LOGICAL_AND',   r'∧'),
-            ('LOGICAL_OR',    r'∨'),
+            ('LOGICAL_OR',    r'∨'),  # Changed to match logical OR symbol
             ('LOGICAL_IMPLY', r'→'),
             ('BICONDITIONAL', r'↔'),
             ('FORALL',        r'∀'),
@@ -46,10 +46,9 @@ class FOLParser:
         # Conjunction - replace &, *, ^ with ∧
         text = re.sub(r'[&*^]', '∧', text)
         
-        # Disjunction - replace v/V in operator contexts
-        # Handles cases like PvQ, (P)v(Q), P v Q, etc.
-        text = re.sub(r'(?<=[A-Z0-9\)\s])v(?=[A-Z0-9\(\s])|\bv\b', '∨', text)
-        text = re.sub(r'(?<=[A-Z0-9\)\s])V(?=[A-Z0-9\(\s])|\bV\b', '∨', text)
+        # Disjunction - replace standalone 'v' or 'V' with logical OR symbol
+        text = re.sub(r'\bv\b', '∨', text)
+        text = re.sub(r'\bV\b', '∨', text)
         
         # Conditional
         text = re.sub(r'(=>|⊃|->|>)', '→', text)
