@@ -22,9 +22,9 @@
         }
         wired-textarea {
             width: 100%;
-            margin-bottom: 20px;
+            min-height: 150px;
             display: block;
-            rows: 6;
+            margin: 1rem 0;
         }
         #result {
             margin-top: 20px;
@@ -58,7 +58,19 @@
                 if (!response.ok) {
                     // Handle HTTP errors
                     const errorData = await response.json();
-                    resultDiv.textContent = `❌ Error: ${errorData.detail || response.statusText}`;
+                    
+                    let detailMsg = 'Server error';
+                    if (errorData.detail) {
+                        if (typeof errorData.detail === 'string') {
+                            detailMsg = errorData.detail;
+                        } else if (Array.isArray(errorData.detail)) {
+                            detailMsg = errorData.detail.map(err => err.msg || JSON.stringify(err)).join(', ');
+                        } else {
+                            detailMsg = JSON.stringify(errorData.detail);
+                        }
+                    }
+                    
+                    resultDiv.innerHTML = `❌ Error: ${detailMsg}`;
                     return;
                 }
                 
@@ -69,11 +81,11 @@
                 } else {
                     // Safely handle undefined errors array
                     const errors = data.errors || [];
-                    resultDiv.textContent = "❌ Proof is invalid:\n" + 
-                        errors.join('\n');
+                    resultDiv.innerHTML = "❌ Proof is invalid:<br>" + 
+                        errors.join('<br>');
                 }
             } catch (error) {
-                resultDiv.textContent = "❌ Network error: " + error.message;
+                resultDiv.innerHTML = "❌ Network error: " + error.message;
             }
         });
     </script>
