@@ -1,3 +1,4 @@
+from typing import Set, Union
 from ast_nodes import Term, Formula, Variable, Constant, Function, Predicate, Not, And, Or, Implies, ForAll, Exists
 
 class VariableCaptureError(Exception):
