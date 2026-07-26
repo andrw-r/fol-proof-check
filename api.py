@@ -14,18 +14,17 @@ class ProofRequest(BaseModel):
 async def root():
     return FileResponse("index.html")
 
+from fastapi.responses import JSONResponse
+
 @app.post("/api/verify")
 async def verify_proof_endpoint(request: ProofRequest):
     try:
-        # Create parser instance
         parser = FOLParser()
-        
-        # Parse proof text into Proof object
         proof = parser.parse_proof(request.proof_text)
-        
-        # Verify proof
         valid, errors = verify_proof(proof)
-        
         return {"valid": valid, "errors": errors}
     except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        return JSONResponse(
+            status_code=400,
+            content={"success": False, "error": str(e)}
+        )
