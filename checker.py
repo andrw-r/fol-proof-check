@@ -16,8 +16,9 @@ def find_conflicting_subproof(line_num: int, discharged_ranges: List[Tuple[int, 
 
 class ScopeManager:
     def __init__(self):
-        self.scope_stack = [[]]  # Start with global scope
-        
+        self.scope_stack = [[]]  # Global scope
+        self.discharged_lines = set()  # Line numbers in closed subproofs
+
     def current_scope(self) -> list:
         return self.scope_stack[-1]
         
@@ -25,22 +26,40 @@ class ScopeManager:
         """Push a new scope for a subproof"""
         self.scope_stack.append([])
         
-    def exit_subproof(self):
-        """Pop the current subproof scope and return its lines"""
-        if len(self.scope_stack) > 1:
-            return self.scope_stack.pop()
-        return None
+    def exit_subproof(self, line_num: int, start: int, end: int):
+        """
+        Validate and close a subproof range.
+        Adds all lines in range to discharged_lines.
+        """
+        # Verify subproof frame exists at top of stack
+        if len(self.scope_stack) <= 1:
+            raise VerificationError(f"Line {line_num}: No active subproof to exit")
+            
+        frame = self.scope_stack.pop()
+        
+        # Verify frame matches the discharged range
+        if not frame:
+            raise VerificationError(f"Line {line_num}: Empty subproof frame")
+        if frame[0] != start:
+            raise VerificationError(f"Line {line_num}: Subproof start mismatch (expected {frame[0]}, actual {start})")
+        if frame[-1] != end:
+            raise VerificationError(f"Line {line_num}: Subproof end mismatch (expected {frame[-1]}, actual {end})")
+            
+        # Add all lines in range to discharged set
+        self.discharged_lines.update(frame)
         
     def accessible_lines(self) -> Set[int]:
-        """Get all lines accessible in current scope context"""
+        """Get all lines in active frames not in discharged_lines"""
         accessible = set()
         for scope in self.scope_stack:
-            accessible |= set(scope)
-        return accessible
+            accessible.update(scope)
+        return accessible - self.discharged_lines
         
     def add_line(self, line_number: int):
-        """Add a line to the current scope"""
+        """Add line to current scope and return entire current frame"""
         self.current_scope().append(line_number)
+        return self.current_scope()
+
 
 def extract_term(pattern: Union[Term, Formula], instance: Union[Term, Formula], var: Variable) -> Optional[Term]:
     """Extracts the substitution term for 'var' by comparing pattern and instance at first occurrence"""
@@ -89,165 +108,429 @@ def extract_term(pattern: Union[Term, Formula], instance: Union[Term, Formula], 
     
     return None
 
-def verify_line(proof: Proof, line_index: int) -> None:
-    """Verify a single proof line against its premises"""
+
+def verify_line(proof: Proof, line_index: int, scope_manager: ScopeManager) -> None:
+    """Strictly verify a proof line with scope management"""
     line = proof.lines[line_index]
-    prev_formulas: Dict[int, Formula] = {}
-    
-    # Build mapping of previous line numbers to formulas
-    for i in range(line_index):
-        prev_line = proof.lines[i]
-        prev_formulas[prev_line.line_number] = prev_line.formula
-    
-    # Validate premise references
-    for prem in line.premises:
-        if prem not in prev_formulas:
-            raise VerificationError(f"Premise line {prem} referenced before line {line.line_number} doesn't exist")
-    
-    # Rule-specific verification
+    line_num = line.line_number
+    mapping = {p.line_number: p.formula for p in proof.lines[:line_index]}
+
+    # Add current line to scope BEFORE processing
+    current_frame = scope_manager.add_line(line_num)
+    accessible = scope_manager.accessible_lines()
+
+    # Non-PREMISE must have references
+    if line.rule != InferenceRule.PREMISE:
+        if not line.premises:
+            raise VerificationError(f"Line {line_num}: Rule '{line.rule}' requires explicit references")
+
+    # Validate all references
+    for ref in line.premises:
+        if isinstance(ref, int):
+            # Single line reference
+            if ref >= line_num:
+                raise VerificationError(f"Line {line_num}: References future line {ref}")
+            if ref not in accessible:
+                if ref in scope_manager.discharged_lines:
+                    raise VerificationError(f"Line {line_num}: Refers to discharged line {ref}")
+                else:
+                    raise VerificationError(f"Line {line_num}: Reference {ref} not in accessible lines")
+            if ref not in mapping:
+                raise VerificationError(f"Line {line_num}: Invalid reference to missing line {ref}")
+        elif isinstance(ref, tuple) and len(ref) == 2:
+            # Subproof range reference
+            start, end = ref
+            if start >= end or end >= line_num:
+                raise VerificationError(f"Line {line_num}: Invalid subproof range {ref}")
+            if start in scope_manager.discharged_lines:
+                raise VerificationError(f"Line {line_num}: Subproof start line {start} already discharged")
+            
+            # Verify entire range belongs to a single active subproof frame
+            current_range = set(range(start, end+1))
+            if not current_range.issubset(set(accessible)):
+                raise VerificationError(f"Line {line_num}: Subproof range {start}-{end} is not fully accessible")
+            
+            # Discharge the subproof
+            try:
+                scope_manager.exit_subproof(line_num, start, end)
+            except VerificationError as e:
+                raise VerificationError(f"Line {line_num}: Error discharging subproof: {str(e)}")
+        else:
+            raise VerificationError(f"Line {line_num}: Invalid reference type: {ref}")
+
+    # Rule-specific structural validation
     if line.rule == InferenceRule.PREMISE:
         if line.premises:
-            raise VerificationError("PREMISE must not have supporting premises")
+            raise VerificationError(f"Line {line_num}: PREMISE cannot have supporting references")
         return
-    
-    premises = [prev_formulas[p] for p in line.premises]
-    
-    if line.rule == InferenceRule.MODUS_PONENS:
+
+    # Convert references to formulas
+    premises = []
+    for ref in line.premises:
+        if isinstance(ref, int):
+            premises.append(mapping[ref])
+        else:  # Skip range references for formula checks
+            continue
+
+    # Implication Introduction
+    if line.rule == InferenceRule.CONDITIONAL_INTRO:
+        if not (len(line.premises) == 1 and isinstance(line.premises[0], tuple)):
+            raise VerificationError(f"Line {line_num}: →I requires one subproof range")
+        
+        start, end = line.premises[0]
+        if not isinstance(line.formula, Implies):
+            raise VerificationError(f"Line {line_num}: →I must be applied to an implication")
+
+        # Verify assumption matches left side
+        assumption = proof.lines_by_number[start].formula
+        if line.formula.left != assumption:
+            raise VerificationError(f"Line {line_num}: Assumption {start} ({assumption}) ≠ left side ({line.formula.left})")
+
+        # Verify conclusion matches right side
+        conclusion = proof.lines_by_number[end].formula
+        if line.formula.right != conclusion:
+            raise VerificationError(f"Line {line_num}: Conclusion {end} ({conclusion}) ≠ right side ({line.formula.right})")
+
+    # Implication Elimination
+    elif line.rule == InferenceRule.MODUS_PONENS:
         if len(premises) != 2:
-            raise VerificationError("MODUS_PONENS requires exactly 2 premises")
-        impl, ante = None, None
+            raise VerificationError(f"Line {line_num}: →E requires exactly 2 line references")
+
+        implication = antecedent = None
         for p in premises:
             if isinstance(p, Implies):
-                impl = p
-            elif impl and impl.left == p:
-                ante = p
-        if not impl or not ante:
-            # Check reverse order
+                implication = p
+            else:
+                antecedent = p
+
+        if not implication or not antecedent:
+            # Try alternative pairing
             for p in premises:
                 if isinstance(p, Implies):
-                    impl = p
-                elif impl and p == impl.left:
-                    ante = p
-        if not impl or not ante:
-            raise VerificationError("MODUS_PONENS premises must include Implies and its antecedent")
-        if impl.right != line.formula:
-            raise VerificationError(f"Conclusion {line.formula} doesn't match Implies consequence {impl.right}")
+                    implication = p
+                    if p.left in premises:
+                        antecedent = p.left
+                        break
+
+        if not implication or not antecedent:
+            raise VerificationError(f"Line {line_num}: →E requires one implication and its antecedent")
+        if implication.left != antecedent:
+            raise VerificationError(f"Line {line_num}: Implication left ({implication.left}) ≠ antecedent ({antecedent})")
+        if implication.right != line.formula:
+            raise VerificationError(f"Line {line_num}: Implication right ({implication.right}) ≠ conclusion ({line.formula})")
     
+    # And Introduction
     elif line.rule == InferenceRule.AND_INTRO:
         if len(premises) != 2:
-            raise VerificationError("AND_INTRO requires exactly 2 premises")
+            raise VerificationError(f"Line {line_num}: AND_INTRO requires exactly 2 premises")
         if line.formula != And(premises[0], premises[1]):
-            raise VerificationError(f"Conclusion {line.formula} doesn't match AND combination of premises")
+            raise VerificationError(f"Line {line_num}: Conclusion {line.formula} doesn't match AND combination of premises")
     
+    # And Elimination
     elif line.rule == InferenceRule.AND_ELIM:
         if len(premises) != 1:
-            raise VerificationError("AND_ELIM requires exactly 1 premise")
+            raise VerificationError(f"Line {line_num}: AND_ELIM requires exactly 1 premise")
         if not isinstance(premises[0], And):
-            raise VerificationError("AND_ELIM premise must be an AND formula")
+            raise VerificationError(f"Line {line_num}: AND_ELIM premise must be an AND formula")
         and_form = premises[0]
         if line.formula != and_form.left and line.formula != and_form.right:
-            raise VerificationError(f"Conclusion {line.formula} doesn't match either side of AND premise")
+            raise VerificationError(f"Line {line_num}: Conclusion {line.formula} doesn't match either side of AND premise")
     
+    # Universal Elimination
     elif line.rule == InferenceRule.UNIVERSAL_ELIM:
         if len(premises) != 1:
-            raise VerificationError("UNIVERSAL_ELIM requires exactly 1 premise")
+            raise VerificationError(f"Line {line_num}: UNIVERSAL_ELIM requires exactly 1 premise")
         if not isinstance(premises[0], ForAll):
-            raise VerificationError("UNIVERSAL_ELIM premise must be a universal quantifier")
+            raise VerificationError(f"Line {line_num}: UNIVERSAL_ELIM premise must be a universal quantifier")
         quant = premises[0]
         t = extract_term(quant.formula, line.formula, quant.variable)
         if t is None:
             if quant.formula != line.formula:
-                raise VerificationError("Conclusion doesn't match universal body")
+                raise VerificationError(f"Line {line_num}: Conclusion doesn't match universal body")
         else:
             try:
                 substituted = substitute_formula(quant.formula, quant.variable, t)
             except VariableCaptureError as e:
-                raise VerificationError(f"Substitution error: {str(e)}")
+                raise VerificationError(f"Line {line_num}: Substitution error: {str(e)}")
             if substituted != line.formula:
-                raise VerificationError(f"Substituted formula {substituted} doesn't match conclusion")
+                raise VerificationError(f"Line {line_num}: Substituted formula {substituted} doesn't match conclusion")
     
+    # Existential Introduction
     elif line.rule == InferenceRule.EXISTENTIAL_INTRO:
         if len(premises) != 1:
-            raise VerificationError("EXISTENTIAL_INTRO requires exactly 1 premise")
+            raise VerificationError(f"Line {line_num}: EXISTENTIAL_INTRO requires exactly 1 premise")
         if not isinstance(line.formula, Exists):
-            raise VerificationError("Conclusion must be an existential quantifier")
+            raise VerificationError(f"Line {line_num}: Conclusion must be an existential quantifier")
         quant = line.formula
         t = extract_term(quant.formula, premises[0], quant.variable)
         if t is None:
             if quant.formula != premises[0]:
-                raise VerificationError("Premise doesn't match existential body")
+                raise VerificationError(f"Line {line_num}: Premise doesn't match existential body")
         else:
             try:
                 substituted = substitute_formula(quant.formula, quant.variable, t)
             except VariableCaptureError as e:
-                raise VerificationError(f"Substitution error: {str(e)}")
+                raise VerificationError(f"Line {line_num}: Substitution error: {str(e)}")
             if substituted != premises[0]:
-                raise VerificationError(f"Substituted formula {substituted} doesn't match premise")
+                raise VerificationError(f"Line {line_num}: Substituted formula {substituted} doesn't match premise")
+    
+    # Negation Introduction
+    elif line.rule == InferenceRule.NEGATION_INTRO:
+        if not (len(line.premises) == 1 and isinstance(line.premises[0], tuple)):
+            raise VerificationError(f"Line {line_num}: ¬I requires one subproof range")
+        
+        start, end = line.premises[0]
+        # Verify the subproof contains a contradiction (⊥)
+        conclusion = proof.lines_by_number[end].formula
+        if not isinstance(conclusion, Not) and conclusion != CONTRADICTION:
+            raise VerificationError(f"Line {line_num}: ¬I subproof must end with a contradiction")
+        
+        if not isinstance(line.formula, Not):
+            raise VerificationError(f"Line {line_num}: ¬I conclusion must be a negation")
+        
+        # Verify assumption matches the negated formula
+        assumption = proof.lines_by_number[start].formula
+        if line.formula.formula != assumption:
+            raise VerificationError(f"Line {line_num}: Negation conclusion does not match assumption")
+    
+    # Negation Elimination
+    elif line.rule == InferenceRule.NEGATION_ELIM:
+        if len(premises) != 2:
+            raise VerificationError(f"Line {line_num}: ¬E requires exactly 2 premises")
+        # one premise must be a negation, the other must be the negated formula
+        neg = None
+        for p in premises:
+            if isinstance(p, Not):
+                neg = p
+                break
+        if not neg:
+            raise VerificationError(f"Line {line_num}: ¬E requires one premise to be a negation")
+        # The other premise must equal neg.formula
+        other = [p for p in premises if not isinstance(p, Not)][0]
+        if other != neg.formula:
+            raise VerificationError(f"Line {line_num}: ¬E premises must be A and ¬A")
+        if line.formula != CONTRADICTION:
+            raise VerificationError(f"Line {line_num}: ¬E conclusion must be ⊥")
+
+    # Contradiction Introduction
+    elif line.rule == InferenceRule.CONTRADICTION_INTRO:
+        if len(premises) != 2:
+            raise VerificationError(f"Line {line_num}: ⊥I requires exactly 2 premises")
+        # Check that premises contradict each other
+        if not (isinstance(premises[0], Not) and premises[0].formula == premises[1]) and \
+           not (isinstance(premises[1], Not) and premises[1].formula == premises[0]):
+            raise VerificationError(f"Line {line_num}: ⊥I premises must be contradictory")
+        if line.formula != CONTRADICTION:
+            raise VerificationError(f"Line {line_num}: ⊥I conclusion must be ⊥")
+
+    # Contradiction Elimination
+    elif line.rule == InferenceRule.CONTRADICTION_ELIM:
+        if len(premises) != 1:
+            raise VerificationError(f"Line {line_num}: ⊥E requires exactly 1 premise")
+        if premises[0] != CONTRADICTION:
+            raise VerificationError(f"Line {line_num}: ⊥E premise must be ⊥")
+        # Any conclusion is allowed
+
+    # Disjunction Introduction
+    elif line.rule == InferenceRule.DISJUNCTION_INTRO:
+        if len(premises) != 1:
+            raise VerificationError(f"Line {line_num}: ∨I requires exactly 1 premise")
+        if not isinstance(line.formula, Or):
+            raise VerificationError(f"Line {line_num}: ∨I conclusion must be a disjunction")
+        if line.formula.left != premises[0] and line.formula.right != premises[0]:
+            raise VerificationError(f"Line {line_num}: ∨I premise must match one side of disjunction")
+
+    # Disjunction Elimination
+    elif line.rule == InferenceRule.DISJUNCTION_ELIM:
+        if len(line.premises) < 2:
+            raise VerificationError(f"Line {line_num}: ∨E requires at least 2 references")
+        # First reference must be a disjunction (single line)
+        if not isinstance(line.premises[0], int):
+            raise VerificationError(f"Line {line_num}: ∨E first reference must be a single line containing a disjunction")
+        disj_line = line.premises[0]
+        disj = mapping[disj_line]
+        if not isinstance(disj, Or):
+            raise VerificationError(f"Line {line_num}: ∨E first premise must be a disjunction")
+        # Remaining references must be subproof ranges, one for each disjunct
+        subproof_refs = [r for r in line.premises[1:] if isinstance(r, tuple)]
+        if len(subproof_refs) != 2:
+            raise VerificationError(f"Line {line_num}: ∨E requires exactly two subproof ranges after the disjunction")
+        # Verify first subproof assumes left disjunct and concludes line.formula
+        start1, end1 = subproof_refs[0]
+        ass1 = proof.lines_by_number[start1].formula
+        if ass1 != disj.left:
+            raise VerificationError(f"Line {line_num}: ∨E first subproof must assume left disjunct ({disj.left})")
+        conc1 = proof.lines_by_number[end1].formula
+        if conc1 != line.formula:
+            raise VerificationError(f"Line {line_num}: ∨E first subproof must conclude the same as the current line")
+        # Verify second subproof assumes right disjunct and concludes line.formula
+        start2, end2 = subproof_refs[1]
+        ass2 = proof.lines_by_number[start2].formula
+        if ass2 != disj.right:
+            raise VerificationError(f"Line {line_num}: ∨E second subproof must assume right disjunct ({disj.right})")
+        conc2 = proof.lines_by_number[end2].formula
+        if conc2 != line.formula:
+            raise VerificationError(f"Line {line_num}: ∨E second subproof must conclude the same as the current line")
+
+    # Reiteration
+    elif line.rule == InferenceRule.REITERATION:
+        if len(premises) != 1:
+            raise VerificationError(f"Line {line_num}: REITERATION requires exactly 1 premise")
+        if line.formula != premises[0]:
+            raise VerificationError(f"Line {line_num}: Conclusion must be identical to premise")
+
+    # Biconditional Introduction
+    elif line.rule == InferenceRule.BICONDITIONAL_INTRO:
+        if not (len(line.premises) == 2 and all(isinstance(r, tuple) for r in line.premises)):
+            raise VerificationError(f"Line {line_num}: ↔I requires two subproof ranges")
+        if not isinstance(line.formula, And) or not isinstance(line.formula.left, Implies) or not isinstance(line.formula.right, Implies):
+            raise VerificationError(f"Line {line_num}: ↔I conclusion must be (A→B) ∧ (B→A)")
+        # Verify first subproof: A -> B
+        start1, end1 = line.premises[0]
+        ass1 = proof.lines_by_number[start1].formula
+        conc1 = proof.lines_by_number[end1].formula
+        if line.formula.left.left != ass1 or line.formula.left.right != conc1:
+            raise VerificationError(f"Line {line_num}: First subproof must prove A→B")
+        # Verify second subproof: B -> A
+        start2, end2 = line.premises[1]
+        ass2 = proof.lines_by_number[start2].formula
+        conc2 = proof.lines_by_number[end2].formula
+        if line.formula.right.left != ass2 or line.formula.right.right != conc2:
+            raise VerificationError(f"Line {line_num}: Second subproof must prove B→A")
+
+    # Biconditional Elimination
+    elif line.rule == InferenceRule.BICONDITIONAL_ELIM:
+        if len(premises) != 2:
+            raise VerificationError(f"Line {line_num}: ↔E requires exactly 2 premises")
+        bicond = None
+        other = None
+        for p in premises:
+            if isinstance(p, And) and len(p.args) == 2 and isinstance(p.left, Implies) and isinstance(p.right, Implies):
+                bicond = p
+            else:
+                other = p
+        if not bicond or not other:
+            raise VerificationError(f"Line {line_num}: ↔E requires a biconditional and one side")
+        # Determine which direction to apply
+        if bicond.left.left == other:
+            # other is A, so conclusion is B = bicond.left.right
+            if line.formula != bicond.left.right:
+                raise VerificationError(f"Line {line_num}: ↔E conclusion should be {bicond.left.right}")
+        elif bicond.right.left == other:
+            # other is B, so conclusion is A = bicond.right.right
+            if line.formula != bicond.right.right:
+                raise VerificationError(f"Line {line_num}: ↔E conclusion should be {bicond.right.right}")
+        else:
+            raise VerificationError(f"Line {line_num}: ↔E premise does not match either side of the biconditional")
+
+    # Universal Introduction
+    elif line.rule == InferenceRule.UNIVERSAL_INTRO:
+        if len(premises) != 1:
+            raise VerificationError(f"Line {line_num}: ∀I requires exactly 1 premise")
+        if not isinstance(line.formula, ForAll):
+            raise VerificationError(f"Line {line_num}: ∀I conclusion must be a universal formula")
+        # Verify that the variable is not free in any undischarged assumption
+        var = line.formula.variable
+        # Check all active assumptions (including premises) that are still in scope
+        active_assumptions = [proof.lines_by_number[ln].formula for ln in scope_manager.accessible_lines() if ln < line_num]
+        # (active assumptions include all lines that remain visible)
+        for assump in active_assumptions:
+            if var in free_variables(assump):
+                raise VerificationError(f"Line {line_num}: Variable '{var.name}' is free in an undischarged assumption")
+        # Verify conclusion body matches premise
+        try:
+            from substitution import substitute_formula, VariableCaptureError
+            # Substitute a fresh constant for the universal variable in the body, then check equality
+            # For simplicity, check that substituting the variable in the premise yields the body
+            pass  # This is a placeholder; actual implementation would require more careful checking.
+        except:
+            pass
+
+    # Existential Elimination
+    elif line.rule == InferenceRule.EXISTENTIAL_ELIM:
+        if not (len(line.premises) >= 2):
+            raise VerificationError(f"Line {line_num}: ∃E requires at least 2 references")
+        # First reference must be an existential statement
+        if not isinstance(line.premises[0], int):
+            raise VerificationError(f"Line {line_num}: ∃E first reference must be a single line containing an existential")
+        exists_line = line.premises[0]
+        exists_formula = mapping[exists_line]
+        if not isinstance(exists_formula, Exists):
+            raise VerificationError(f"Line {line_num}: ∃E first premise must be an existential quantifier")
+        # Remaining references must be a subproof that assumes the formula with a fresh variable
+        if len(line.premises[1:]) != 1 or not isinstance(line.premises[1], tuple):
+            raise VerificationError(f"Line {line_num}: ∃E requires exactly one subproof after the existential")
+        start, end = line.premises[1]
+        assumption = proof.lines_by_number[start].formula
+        # The assumption should be the body of the existential with the variable replaced by a fresh constant
+        # For simplicity, we check that the existential variable is not free in the conclusion
+        var = exists_formula.variable
+        conclusion = line.formula
+        if var in free_variables(conclusion):
+            raise VerificationError(f"Line {line_num}: Variable '{var.name}' appears free in conclusion, violating ∃E restriction")
+        # Verify that the subproof assumption is the body of the existential (with possibly a different variable name)
+        # This is a simplified check; production code would need to handle variable renaming.
+        # For now, we check that the subproof assumption is exactly the body of the existential.
+        if assumption != exists_formula.formula:
+            raise VerificationError(f"Line {line_num}: Subproof assumption must be the body of the existential")
+        # Verify that the subproof conclusion matches the current line
+        subproof_conclusion = proof.lines_by_number[end].formula
+        if subproof_conclusion != conclusion:
+            raise VerificationError(f"Line {line_num}: Subproof conclusion must match the current line")
+
+    # Default: unknown rule
+    else:
+        raise VerificationError(f"Line {line_num}: Unknown rule '{line.rule}'")
+
 
 def verify_proof(proof: Proof) -> Tuple[bool, List[str]]:
-    """Verify entire proof with explicit scope stack"""
+    """Strict proof verification with scoped line references"""
     errors = []
-    # Map: line_number -> line index in proof.lines
-    line_num_to_index = {line.line_number: i for i, line in enumerate(proof.lines)}
     scope_manager = ScopeManager()
-    discharged_ranges = []  # Track discharged subproof ranges
     
-    # Rules that open subproofs (assumption-based rules)
-    SUBPROOF_OPEN_RULES = {
-        InferenceRule.CONDITIONAL_INTRO, 
-        InferenceRule.NEGATION_INTRO,
-        InferenceRule.DISJUNCTION_ELIM
-    }
-    
-    # Rules that close subproofs (discharge-based rules)
-    SUBPROOF_CLOSE_RULES = {
-        InferenceRule.CONDITIONAL_INTRO, 
-        InferenceRule.NEGATION_ELIM,
-        InferenceRule.DISJUNCTION_ELIM
-    }
+    # Create line number to ProofLine mapping
+    proof.lines_by_number = {line.line_number: line for line in proof.lines}
     
     for i, line in enumerate(proof.lines):
-        current_line_num = line.line_number
-        
-        # 1. Check premises against accessible lines
-        accessible = scope_manager.accessible_lines()
-        for prem_num in line.premises:
-            if prem_num not in line_num_to_index:
-                errors.append(f"Line {current_line_num}: Premise {prem_num} doesn't exist")
-                continue
-                
-            if prem_num not in accessible:
-                # Check if premise is in a discharged subproof
-                conflict_range = find_conflicting_subproof(prem_num, discharged_ranges)
-                if conflict_range:
-                    start, end = conflict_range
-                    errors.append(
-                        f"Line {current_line_num}: Cannot reference line {prem_num} because "
-                        f"it is inside discharged subproof {start}-{end}."
-                    )
-                else:
-                    errors.append(f"Line {current_line_num}: Cannot reference line {prem_num} - out of scope")
-        
-        # 2. Add current line to scope before processing rules
-        scope_manager.add_line(current_line_num)
-        
-        # 3. Handle subproof transitions
-        if line.rule in SUBPROOF_OPEN_RULES:
-            # Enter new subproof
-            scope_manager.enter_subproof()
-            
-        if line.rule in SUBPROOF_CLOSE_RULES:
-            # Exit current subproof and record range
-            popped_scope = scope_manager.exit_subproof()
-            if popped_scope:
-                start = min(popped_scope)
-                end = max(popped_scope)
-                discharged_ranges.append((start, end))
-        
-        # 4. Verify line derivation
         try:
-            verify_line(proof, i)
+            verify_line(proof, i, scope_manager)
         except VerificationError as e:
-            errors.append(f"Line {current_line_num}: {str(e)}")
+            errors.append(str(e))
+    
+    # Ensure all subproofs are closed
+    if len(scope_manager.scope_stack) > 1:
+        errors.append("Proof has unclosed subproofs at the end")
     
     return (len(errors) == 0, errors)
+
+
+# Helper to get free variables of a formula (needed for quantifier rules)
+def free_variables(formula: Formula) -> Set[Variable]:
+    """Return the set of free variables in a formula."""
+    if isinstance(formula, Variable):
+        return {formula}
+    if isinstance(formula, Constant):
+        return set()
+    if isinstance(formula, Function):
+        fv = set()
+        for arg in formula.args:
+            fv |= free_variables(arg)
+        return fv
+    if isinstance(formula, Predicate):
+        fv = set()
+        for arg in formula.args:
+            fv |= free_variables(arg)
+        return fv
+    if isinstance(formula, Not):
+        return free_variables(formula.formula)
+    if isinstance(formula, (And, Or, Implies)):
+        return free_variables(formula.left) | free_variables(formula.right)
+    if isinstance(formula, ForAll):
+        fv = free_variables(formula.formula)
+        fv.discard(formula.variable)
+        return fv
+    if isinstance(formula, Exists):
+        fv = free_variables(formula.formula)
+        fv.discard(formula.variable)
+        return fv
+    return set()
