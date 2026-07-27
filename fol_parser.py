@@ -15,6 +15,31 @@ class ParseError(Exception):
     pass
 
 class FOLParser:
+    RULE_ALIASES = {
+        # Modus Ponens (→E)
+        'MP': 'MODUS_PONENS',
+        '->E': 'MODUS_PONENS',
+        '→E': 'MODUS_PONENS',
+        
+        # And Introduction
+        '&I': 'AND_INTRO',
+        '∧I': 'AND_INTRO',
+        'ANDI': 'AND_INTRO',
+        
+        # And Elimination
+        '&E': 'AND_ELIM', 
+        '∧E': 'AND_ELIM',
+        'ANDE': 'AND_ELIM',
+        
+        # Universal Elimination
+        'UE': 'UNIVERSAL_ELIM',
+        '∀E': 'UNIVERSAL_ELIM',
+        
+        # Existential Introduction
+        'EI': 'EXISTENTIAL_INTRO',
+        '∃I': 'EXISTENTIAL_INTRO'
+    }
+
     def __init__(self):
         self.token_specification = [
             ('VARIABLE',      r'[a-z][a-zA-Z0-9_]*'),
@@ -176,8 +201,11 @@ class FOLParser:
             rule_parts = rule_part.split()
             if not rule_parts:
                 raise ParseError(f"Missing rule in: {rule_part}")
-                
-            rule_name = rule_parts[0].upper()
+            
+            # Normalize rule name
+            raw_rule = rule_parts[0].strip().upper()
+            rule_name = self.RULE_ALIASES.get(raw_rule, raw_rule)
+            
             rule_map = {
                 "PREMISE": InferenceRule.PREMISE,
                 "MODUS_PONENS": InferenceRule.MODUS_PONENS,
@@ -188,7 +216,7 @@ class FOLParser:
             }
             
             if rule_name not in rule_map:
-                raise ParseError(f"Unknown rule: {rule_name}")
+                raise ParseError(f"Unknown rule: {raw_rule} (interpreted as {rule_name})")
                 
             rule = rule_map[rule_name]
             premises = []
