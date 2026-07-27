@@ -317,6 +317,10 @@ class FOLParser:
             return ""
         r = rule.strip().lower()
         
+        # Premise aliases
+        if r in ['premise', 'pr', 'assumption', 'assume', 'asm']:
+            return 'PREMISE'
+            
         # Disjunction rules
         if r in ['vi', 'v_i', 'ori', 'or_i', 'v-i', 'v intro']:
             return '∨I'

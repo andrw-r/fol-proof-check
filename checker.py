@@ -179,6 +179,11 @@ def verify_line(proof: Proof, line_index: int, scope_manager: ScopeManager, line
             raise VerificationError(f"Line {line_num}: →I requires one subproof range")
         
         start, end = line.premises[0]
+        
+        # Verify start line is a premise
+        if lines_by_number[start].rule != InferenceRule.PREMISE:
+            raise VerificationError(f"Line {line_num}: Subproof start line {start} must be a PREMISE")
+            
         if not isinstance(line.formula, Implies):
             raise VerificationError(f"Line {line_num}: →I must be applied to an implication")
 
@@ -281,10 +286,15 @@ def verify_line(proof: Proof, line_index: int, scope_manager: ScopeManager, line
             raise VerificationError(f"Line {line_num}: ¬I requires one subproof range")
         
         start, end = line.premises[0]
-        # Verify the subproof contains a contradiction (⊥)
+        
+        # Verify start line is a premise
+        if lines_by_number[start].rule != InferenceRule.PREMISE:
+            raise VerificationError(f"Line {line_num}: Subproof start line {start} must be a PREMISE")
+            
+        # Verify end line is a contradiction
         conclusion = lines_by_number[end].formula
-        if not isinstance(conclusion, Not) and conclusion != CONTRADICTION:
-            raise VerificationError(f"Line {line_num}: ¬I subproof must end with a contradiction")
+        if conclusion != CONTRADICTION:
+            raise VerificationError(f"Line {line_num}: ¬I subproof must end with ⊥, not {conclusion}")
         
         if not isinstance(line.formula, Not):
             raise VerificationError(f"Line {line_num}: ¬I conclusion must be a negation")
