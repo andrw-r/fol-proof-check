@@ -135,6 +135,8 @@ class InferenceRule(Enum):
     DISJUNCTION_ELIM = "Disjunction Elimination"
     REITERATION = "Reiteration"
     DOUBLE_NEGATION_ELIM = "Double Negation Elimination"
+    BICONDITIONAL_INTRO = "Biconditional Introduction"
+    BICONDITIONAL_ELIM = "Biconditional Elimination"
 
 @dataclass(frozen=True)
 class ProofLine:

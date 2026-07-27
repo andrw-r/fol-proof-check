@@ -429,7 +429,6 @@ class FOLParser:
                 "AND_ELIM": InferenceRule.AND_ELIM,
                 "UNIVERSAL_ELIM": InferenceRule.UNIVERSAL_ELIM,
                 "EXISTENTIAL_INTRO": InferenceRule.EXISTENTIAL_INTRO,
-                # Add missing rules to rule_map
                 "CONDITIONAL_INTRO": InferenceRule.CONDITIONAL_INTRO,
                 "CONTRADICTION_INTRO": InferenceRule.CONTRADICTION_INTRO,
                 "CONTRADICTION_ELIM": InferenceRule.CONTRADICTION_ELIM,
@@ -438,7 +437,9 @@ class FOLParser:
                 "DISJUNCTION_INTRO": InferenceRule.DISJUNCTION_INTRO,
                 "DISJUNCTION_ELIM": InferenceRule.DISJUNCTION_ELIM,
                 "REITERATION": InferenceRule.REITERATION,
-                "DOUBLE_NEGATION_ELIM": InferenceRule.DOUBLE_NEGATION_ELIM
+                "DOUBLE_NEGATION_ELIM": InferenceRule.DOUBLE_NEGATION_ELIM,
+                "BICONDITIONAL_INTRO": InferenceRule.BICONDITIONAL_INTRO,
+                "BICONDITIONAL_ELIM": InferenceRule.BICONDITIONAL_ELIM
             }
             
             if rule_name not in rule_map:
