@@ -291,6 +291,33 @@ class FOLParser:
 
         return rule.strip()
 
+    @staticmethod
+    def parse_reference(ref_str: str) -> Union[int, Tuple[int, int]]:
+        """Parse references into integers or range tuples"""
+        ref_str = ref_str.strip().rstrip(',')
+        if '-' in ref_str:
+            parts = ref_str.split('-')
+            if len(parts) == 2:
+                try:
+                    start = int(parts[0].strip())
+                    end = int(parts[1].strip())
+                    return (start, end)
+                except ValueError:
+                    pass
+        if '..' in ref_str:
+            parts = ref_str.split('..')
+            if len(parts) == 2:
+                try:
+                    start = int(parts[0].strip())
+                    end = int(parts[1].strip())
+                    return (start, end)
+                except ValueError:
+                    pass
+        try:
+            return int(ref_str)
+        except ValueError:
+            raise ParseError(f"Invalid reference: {ref_str}")
+
     def parse_proof(self, proof_text: str) -> Proof:
         """Parse proof text into a Proof object"""
         from ast_nodes import (
@@ -368,9 +395,12 @@ class FOLParser:
             
             if rule != InferenceRule.PREMISE and len(rule_parts) > 1:
                 try:
-                    premises = [int(num.strip().rstrip(',')) for num in rule_parts[1:]]
-                except ValueError:
-                    raise ParseError(f"Invalid premise numbers: {rule_parts[1:]}")
+                    premises = [
+                        self.parse_reference(num.strip())
+                        for num in rule_parts[1:]
+                    ]
+                except ParseError as e:
+                    raise ParseError(f"Invalid premise reference: {str(e)}")
             
             lines.append(ProofLine(line_number, formula, rule, premises))
         
