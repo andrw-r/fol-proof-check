@@ -121,6 +121,47 @@ class FOLParser:
         # TODO: Implement proof line parsing
         pass
 
+    def normalize_rule_name(self, rule: str) -> str:
+        """Convert various rule name formats to canonical symbols"""
+        if not rule:
+            return ""
+        r = rule.strip().lower()
+        
+        # Disjunction rules
+        if r in ['vi', 'v_i', 'ori', 'or_i', 'v-i', 'v intro']:
+            return '∨I'
+        if r in ['ve', 'v_e', 'ore', 'or_e', 'v-e', 'v elim']:
+            return '∨E'
+            
+        # Conjunction rules
+        if r in ['&i', 'and_i', '^i', '& intro']:
+            return '∧I'
+        if r in ['&e', 'and_e', '^e', '& elim']:
+            return '∧E'
+            
+        # Implication rules
+        if r in ['->i', '=>i', 'imp_i', 'mp_i', '-> intro']:
+            return '→I'
+        if r in ['->e', '=>e', 'imp_e', 'mp', '-> elim']:
+            return '→E'
+            
+        # Negation rules    
+        if r in ['~i', '!i', 'not_i', '~ intro']:
+            return '¬I'
+        if r in ['~e', '!e', 'not_e', '~ elim']:
+            return '¬E'
+            
+        # Biconditional rules
+        if r in ['<->i', '<=>i', '↔i']:
+            return '↔I'
+        if r in ['<->e', '<=>e', '↔e']:
+            return '↔E'
+
+        if r in ['premise', 'pr', 'assumption']:
+            return 'PREMISE'
+
+        return rule.strip()
+
     def parse_proof(self, proof_text: str) -> Proof:
         """Parse proof text into a Proof object"""
         from ast_nodes import (
@@ -205,9 +246,10 @@ class FOLParser:
             if not rule_parts:
                 raise ParseError(f"Missing rule in: {rule_part}")
             
-            # Normalize rule name
-            raw_rule = rule_parts[0].strip().upper()
-            rule_name = self.RULE_ALIASES.get(raw_rule, raw_rule)
+            # Normalize rule name through multiple layers
+            raw_rule = rule_parts[0].strip()
+            normalized_rule = self.normalize_rule_name(raw_rule)
+            rule_name = self.RULE_ALIASES.get(normalized_rule.upper(), normalized_rule.upper())
             
             rule_map = {
                 "PREMISE": InferenceRule.PREMISE,
