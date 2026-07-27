@@ -29,7 +29,17 @@ class FOLParser:
         '&I': 'AND_INTRO',
         '∧I': 'AND_INTRO',
         'ANDI': 'AND_INTRO',
-        
+        # And Introduction (/\I)
+        r'/\I': 'AND_INTRO',
+
+        # And Elimination (/\E)
+        r'/\E':'AND_ELIM',
+
+        # Or Introduction (\/I)
+        r'\/I': 'DISJUNCTION_INTRO',
+
+        # Or Elimination (\/E)
+        r'\/E': 'DISJUNCTION_ELIM',
         # And Elimination
         '&E': 'AND_ELIM', 
         '∧E': 'AND_ELIM',
@@ -37,6 +47,7 @@ class FOLParser:
         
         # Universal Elimination
         'UE': 'UNIVERSAL_ELIM',
+        'AE': 'UNIVERSAL_ELIM',
         '∀E': 'UNIVERSAL_ELIM',
         
         # Existential Introduction
@@ -55,8 +66,12 @@ class FOLParser:
         '⊥I': 'CONTRADICTION_INTRO',
         '⊥E': 'CONTRADICTION_ELIM',
         '¬I': 'NEGATION_INTRO',
+        '~I': 'NEGATION_INTRO',
         '¬E': 'NEGATION_ELIM',
+        '~E': 'NEGATION_ELIM',
         'VI': 'DISJUNCTION_INTRO',
+        'vI': 'DISJUNCTION_INTRO',
+        'vE': 'DISJUNCTION_ELIM',
         'VE': 'DISJUNCTION_ELIM',
         'R': 'REITERATION',
         'REIT': 'REITERATION',
