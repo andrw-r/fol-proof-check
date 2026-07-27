@@ -3,7 +3,8 @@ from typing import List, Tuple, Optional, Union
 from ast_nodes import (
     Proof, Predicate, Variable, 
     Formula, ForAll, Exists, 
-    Implies, Or, And, Not
+    Implies, Or, And, Not,
+    InferenceRule
 )
 
 class Token:
