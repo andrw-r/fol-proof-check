@@ -6,6 +6,24 @@
     <link href="https://fonts.googleapis.com/css2?family=Architects+Daughter&display=swap" rel="stylesheet">
     <script type="module" src="https://unpkg.com/wired-elements?module"></script>
     <style>
+        /* --- wired-input component styling --- */
+        wired-input {
+            font-family: 'Architects Daughter', cursive;
+            padding: 8px;
+            margin: 0 5px;
+            background: #fff;
+            width: 100%;
+            box-sizing: border-box;
+        }
+        
+        .formula-input, .rule-input, .refs-input {
+            border: none !important;
+            padding: 0 !important;
+            border-radius: 0 !important;
+            margin: 0 5px;
+        }
+        /* --- end wired-input styling --- */
+        
         /* Updated Fitch bar styling */
         .proof-row-container {
             position: relative;
@@ -65,24 +83,6 @@
             width: 40px;
             text-align: center;
             font-weight: bold;
-        }
-        .formula-input, .rule-input, .refs-input {
-            font-family: 'Architects Daughter', cursive;
-            padding: 8px;
-            border: 1px solid #ccc;
-            border-radius: 4px;
-            margin: 0 5px;
-            background: #fff;
-        }
-        .formula-input {
-            flex: 3;
-        }
-        .rule-input {
-            flex: 2;
-        }
-        .refs-input {
-            flex: 1;
-            max-width: 100px;
         }
         .action-buttons {
             display: flex;
@@ -171,26 +171,32 @@
                 
                 row.innerHTML = `
                     <div class="line-number">${index + 1}.</div>
-                    <input type="text" class="formula-input" 
-                           value="${line.formula}" 
-                           placeholder="Formula"
-                           data-field="formula"
-                           id="formula-${index}">
-                    <input type="text" class="rule-input" 
-                           value="${line.rule}" 
-                           placeholder="Rule"
-                           data-field="rule"
-                           id="rule-${index}">
-                    <input type="text" class="refs-input" 
-                           value="${line.refs}" 
-                           placeholder="Refs"
-                           data-field="refs"
-                           id="refs-${index}">
+                    <wired-input class="formula-input" 
+                                 placeholder="Formula"
+                                 data-field="formula"
+                                 id="formula-${index}"></wired-input>
+                    <wired-input class="rule-input" 
+                                 placeholder="Rule"
+                                 data-field="rule"
+                                 id="rule-${index}"></wired-input>
+                    <wired-input class="refs-input" 
+                                 placeholder="Refs"
+                                 data-field="refs"
+                                 id="refs-${index}"></wired-input>
                     <button class="delete-btn">✕</button>
                 `;
                 
-                // Add input handlers
-                const inputs = row.querySelectorAll('input');
+                // Initialize values after element creation
+                const formulaInput = row.querySelector(`#formula-${index}`);
+                const ruleInput = row.querySelector(`#rule-${index}`);
+                const refsInput = row.querySelector(`#refs-${index}`);
+                
+                formulaInput.value = line.formula;
+                ruleInput.value = line.rule;
+                refsInput.value = line.refs;
+                
+                // Add input handlers for wired-input
+                const inputs = row.querySelectorAll('wired-input');
                 inputs.forEach(input => {
                     input.addEventListener('input', (e) => {
                         const field = e.target.dataset.field;
@@ -281,21 +287,19 @@
         verifyBtn.addEventListener('click', async () => {
             try {
                 const payload = proofState.map((line, idx) => {
-                    // Safely read values from inputs
+                    // Safely read values from wired-input elements
                     const formulaInput = document.getElementById(`formula-${idx}`);
                     const ruleInput = document.getElementById(`rule-${idx}`);
                     const refsInput = document.getElementById(`refs-${idx}`);
                     
-                    const formula = normalizeFormula(
-                        formulaInput ? formulaInput.value.trim() : (line.formula || '')
-                    );
-                    const rule = ruleInput ? ruleInput.value.trim() : (line.rule || 'PREMISE');
-                    const refsRaw = refsInput ? refsInput.value.trim() : (line.refs || '');
+                    const formula = formulaInput ? formulaInput.value.trim() : line.formula;
+                    const rule = ruleInput ? ruleInput.value.trim() : line.rule;
+                    const refsRaw = refsInput ? refsInput.value.trim() : line.refs;
                     const refs = refsRaw ? refsRaw.trim() : '';
                     
                     return {
                         line_num: idx + 1,
-                        formula: formula,
+                        formula: normalizeFormula(formula),
                         rule: rule,
                         refs: refs,
                         depth: line.depth || 0
