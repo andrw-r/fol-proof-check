@@ -93,6 +93,14 @@ class InferenceRule(Enum):
     AND_ELIM = "And Elimination"
     UNIVERSAL_ELIM = "Universal Elimination"
     EXISTENTIAL_INTRO = "Existential Introduction"
+    CONDITIONAL_INTRO = "Conditional Introduction"
+    CONTRADICTION_INTRO = "Contradiction Introduction"
+    CONTRADICTION_ELIM = "Contradiction Elimination"
+    NEGATION_INTRO = "Negation Introduction"
+    NEGATION_ELIM = "Negation Elimination"
+    DISJUNCTION_INTRO = "Disjunction Introduction"
+    DISJUNCTION_ELIM = "Disjunction Elimination"
+    REITERATION = "Reiteration"
 
 @dataclass(frozen=True)
 class ProofLine:
