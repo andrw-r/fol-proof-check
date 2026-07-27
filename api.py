@@ -8,16 +8,17 @@ from checker import verify_proof
 
 app = FastAPI()
 
-class ProofLineRequest(BaseModel):
-    line_number: int
-    formula: str
-    rule: str
+class LineRequest(BaseModel):
+    number: Optional[int] = None
+    line_number: Optional[int] = None
+    formula: Any = ""
+    rule: Any = ""
     premises: Any = None
     refs: Any = None
 
 class ProofRequest(BaseModel):
     proof_text: Optional[str] = None
-    lines: Optional[List[ProofLineRequest]] = None
+    lines: Optional[List[LineRequest]] = None
 
 @app.get("/")
 async def root():
@@ -54,17 +55,22 @@ async def verify_proof_endpoint(request: ProofRequest):
                 "BICONDITIONAL_ELIM": InferenceRule.BICONDITIONAL_ELIM
             }
             
-            for line_req in request.lines:
+            for idx, line_req in enumerate(request.lines, 1):
+                line_num = line_req.line_number if line_req.line_number is not None else line_req.number
+                if line_num is None:
+                    line_num = idx
+
+                raw_formula = str(line_req.formula or "").strip()
                 try:
-                    formula_text = parser._normalize_shorthands(line_req.formula.strip())
+                    formula_text = parser._normalize_shorthands(raw_formula)
                     formula = parser._parse_formula(formula_text)
                 except Exception as e:
                     return JSONResponse(
                         status_code=200,
-                        content={"valid": False, "errors": [f"Line {line_req.line_number}: Formula error: {str(e)}"]}
+                        content={"valid": False, "errors": [f"Line {line_num}: Formula error: {str(e)}"]}
                     )
                 
-                raw_rule = line_req.rule.strip() if line_req.rule else ""
+                raw_rule = str(line_req.rule or "").strip()
                 norm_rule = parser.normalize_rule_name(raw_rule)
                 rule_name = parser.RULE_ALIASES.get(norm_rule.upper(), norm_rule.upper())
                 
@@ -90,7 +96,7 @@ async def verify_proof_endpoint(request: ProofRequest):
                     except Exception:
                         parsed_premises = [raw_refs] if not isinstance(raw_refs, list) else list(raw_refs)
                         
-                proof_lines.append(ProofLine(line_req.line_number, formula, rule, parsed_premises))
+                proof_lines.append(ProofLine(line_num, formula, rule, parsed_premises))
             
             proof = Proof(proof_lines)
         else:
