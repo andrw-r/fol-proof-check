@@ -83,18 +83,7 @@ async def verify_proof_endpoint(request: ProofRequest):
                 parsed_premises = []
                 if raw_refs is not None:
                     try:
-                        if isinstance(raw_refs, str):
-                            parsed_premises = parser.parse_reference_field(raw_refs)
-                        elif isinstance(raw_refs, (list, tuple)):
-                            for ref_item in raw_refs:
-                                if isinstance(ref_item, str):
-                                    parsed_premises.extend(parser.parse_reference_field(ref_item))
-                                elif isinstance(ref_item, tuple) and len(ref_item) == 2:
-                                    parsed_premises.append(ref_item)
-                                else:
-                                    parsed_premises.append(ref_item)
-                        else:
-                            parsed_premises = [raw_refs]
+                        parsed_premises = parser.parse_reference_field(raw_refs)
                     except Exception:
                         parsed_premises = [raw_refs] if not isinstance(raw_refs, list) else list(raw_refs)
                         

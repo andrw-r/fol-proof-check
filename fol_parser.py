@@ -1,5 +1,5 @@
 import re
-from typing import List, Tuple, Optional, Union
+from typing import List, Tuple, Optional, Union, Any
 from ast_nodes import (
     Proof, Predicate, Variable, 
     Formula, ForAll, Exists, 
@@ -362,7 +362,7 @@ class FOLParser:
         if not isinstance(ref_str, str):
             return ref_str
         clean_str = ref_str.strip().rstrip(',')
-        range_match = re.match(r"^(\d+)\s*(?:[\-\u2010-\u2015\u2212]|\.\.)\s*(\d+)$", clean_str)
+        range_match = re.match(r"^(\d+)\s*[\-\u2010-\u2015\u2212\.\.]+\s*(\d+)$", clean_str)
         if range_match:
             return (int(range_match.group(1)), int(range_match.group(2)))
         try:
@@ -370,12 +370,41 @@ class FOLParser:
         except ValueError:
             raise ParseError(f"Invalid reference: {ref_str}")
 
-    def parse_reference_field(self, ref_str: str) -> List[Union[int, Tuple[int, int]]]:
-        """Parse a reference string into discrete line numbers or range tuples"""
-        if not ref_str or not ref_str.strip():
+    def parse_reference_field(self, ref_input: Any) -> List[Union[int, Tuple[int, int]]]:
+        """Parse a reference string or list into discrete line numbers or range tuples"""
+        if not ref_input:
             return []
-        ref_tokens = re.findall(r'\d+\s*(?:[\-\u2010-\u2015\u2212]|\.\.)\s*\d+|\d+', ref_str)
-        return [self.parse_reference(token) for token in ref_tokens]
+        
+        if isinstance(ref_input, list):
+            if len(ref_input) == 1 and isinstance(ref_input[0], str):
+                ref_input = ref_input[0]
+            elif all(isinstance(x, int) for x in ref_input):
+                return ref_input
+
+        if isinstance(ref_input, str):
+            clean = ref_input.strip()
+            range_match = re.match(r"^(\d+)\s*[\-\u2010-\u2015\u2212\.\.]+\s*(\d+)$", clean)
+            if range_match:
+                return [(int(range_match.group(1)), int(range_match.group(2)))]
+            
+            tokens = [t.strip() for t in clean.split(',') if t.strip()]
+            res = []
+            for token in tokens:
+                rm = re.match(r"^(\d+)\s*[\-\u2010-\u2015\u2212\.\.]+\s*(\d+)$", token)
+                if rm:
+                    res.append((int(rm.group(1)), int(rm.group(2))))
+                else:
+                    digits = [int(d) for d in re.findall(r"\d+", token)]
+                    res.extend(digits)
+            return res
+
+        if isinstance(ref_input, tuple) and len(ref_input) == 2:
+            return [ref_input]
+
+        if isinstance(ref_input, int):
+            return [ref_input]
+
+        return []
 
     def parse_proof(self, proof_text: str) -> Proof:
         """Parse proof text into a Proof object"""

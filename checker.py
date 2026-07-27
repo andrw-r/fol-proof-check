@@ -127,15 +127,9 @@ def extract_subproof_range(premises) -> Optional[Tuple[int, int]]:
         if isinstance(curr, tuple) and len(curr) == 2 and isinstance(curr[0], int) and isinstance(curr[1], int):
             return curr
 
-        if isinstance(curr, (tuple, list)) and len(curr) >= 2:
-            try:
-                return (int(curr[0]), int(curr[-1]))
-            except (ValueError, TypeError):
-                return None
-
         if isinstance(curr, str):
             cleaned = curr.strip()
-            match = re.match(r"^(\d+)\s*(?:[\-\u2010-\u2015\u2212]|\.\.)\s*(\d+)$", cleaned)
+            match = re.match(r"^(\d+)\s*[\-\u2010-\u2015\u2212\.\.]+\s*(\d+)$", cleaned)
             if match:
                 return (int(match.group(1)), int(match.group(2)))
 
