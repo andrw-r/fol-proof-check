@@ -109,46 +109,27 @@ def extract_term(pattern: Union[Term, Formula], instance: Union[Term, Formula], 
 
 
 def extract_subproof_range(premises) -> Optional[Tuple[int, int]]:
-    """Extract a (start_line, end_line) tuple from any premise reference format."""
+    """Extract a (start_line, end_line) tuple from explicit range representations."""
     if premises is None:
         return None
 
     curr = premises
+    # Unwrap single-element enclosing collections e.g. [(2, 4)], ["2-4"]
     while isinstance(curr, (list, tuple)) and len(curr) == 1:
         curr = curr[0]
 
+    # Explicit tuple e.g. (2, 4)
+    if isinstance(curr, tuple) and len(curr) == 2 and isinstance(curr[0], int) and isinstance(curr[1], int):
+        return (curr[0], curr[1])
+
+    # Range string e.g. "2-4", "1 - 7", "2–4"
     if isinstance(curr, str):
         cleaned = re.sub(r'[–—]', '-', curr.strip())
         if '-' in cleaned:
             parts = [p.strip() for p in cleaned.split('-') if p.strip()]
             if len(parts) == 2 and parts[0].isdigit() and parts[1].isdigit():
                 return (int(parts[0]), int(parts[1]))
-        tokens = [int(t) for t in re.findall(r'\d+', cleaned)]
-        if len(tokens) >= 2:
-            return (tokens[0], tokens[-1])
         return None
-
-    if isinstance(curr, (tuple, list)):
-        if not curr:
-            return None
-        flat_ints = []
-        for item in curr:
-            if isinstance(item, (tuple, list)):
-                r = extract_subproof_range(item)
-                if r:
-                    return r
-            elif isinstance(item, int):
-                flat_ints.append(item)
-            elif isinstance(item, str):
-                cleaned = re.sub(r'[–—]', '-', item.strip())
-                if '-' in cleaned:
-                    parts = [p.strip() for p in cleaned.split('-') if p.strip()]
-                    if len(parts) == 2 and parts[0].isdigit() and parts[1].isdigit():
-                        return (int(parts[0]), int(parts[1]))
-                flat_ints.extend([int(t) for t in re.findall(r'\d+', cleaned)])
-
-        if len(flat_ints) >= 2:
-            return (flat_ints[0], flat_ints[-1])
 
     return None
 
@@ -158,6 +139,17 @@ def verify_line(proof: Proof, line_index: int, scope_manager: ScopeManager, line
     line = proof.lines[line_index]
     line_num = line.line_number
     
+    # Coerce rule string or alias to InferenceRule enum if necessary
+    rule_enum = line.rule
+    if isinstance(rule_enum, str):
+        parser = FOLParser()
+        norm_rule = parser.normalize_rule_name(rule_enum)
+        rule_name = parser.RULE_ALIASES.get(norm_rule.upper(), norm_rule.upper())
+        for r_item in InferenceRule:
+            if r_item.name == rule_name or r_item.value == rule_enum:
+                rule_enum = r_item
+                break
+
     normalized = []
     for p in line.premises:
         if isinstance(p, str):
@@ -166,30 +158,24 @@ def verify_line(proof: Proof, line_index: int, scope_manager: ScopeManager, line
                 normalized.extend(ref)
             else:
                 normalized.append(ref)
-        elif isinstance(p, (tuple, list)):
-            if len(p) == 2 and isinstance(p[0], int) and isinstance(p[1], int):
-                normalized.append((p[0], p[1]))
-            elif len(p) == 1 and isinstance(p[0], (tuple, list)):
-                normalized.append((p[0][0], p[0][1]))
-            elif len(p) == 1 and isinstance(p[0], str):
-                ref = FOLParser.parse_reference(p[0])
-                normalized.append(ref)
-            else:
-                for sub in p:
-                    if isinstance(sub, str):
-                        normalized.append(FOLParser.parse_reference(sub))
-                    elif isinstance(sub, int):
-                        normalized.append(sub)
+        elif isinstance(p, tuple) and len(p) == 2 and isinstance(p[0], int) and isinstance(p[1], int):
+            normalized.append((p[0], p[1]))
+        elif isinstance(p, list):
+            for sub in p:
+                if isinstance(sub, str):
+                    ref = FOLParser.parse_reference(sub)
+                    if isinstance(ref, list):
+                        normalized.extend(ref)
+                    else:
+                        normalized.append(ref)
+                elif isinstance(sub, tuple) and len(sub) == 2:
+                    normalized.append((sub[0], sub[1]))
+                elif isinstance(sub, int):
+                    normalized.append(sub)
         elif isinstance(p, int):
             normalized.append(p)
 
-    # Convert flat integer sequences into a range tuple for subproof rules
-    if line.rule in (InferenceRule.CONDITIONAL_INTRO, InferenceRule.NEGATION_INTRO):
-        r = extract_subproof_range(normalized)
-        if r:
-            normalized = [r]
-
-    line = ProofLine(line.line_number, line.formula, line.rule, normalized)
+    line = ProofLine(line.line_number, line.formula, rule_enum, normalized)
 
     mapping = {p.line_number: p.formula for p in proof.lines[:line_index]}
 
