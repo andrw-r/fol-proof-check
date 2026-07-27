@@ -109,35 +109,46 @@ def extract_term(pattern: Union[Term, Formula], instance: Union[Term, Formula], 
 
 
 def extract_subproof_range(premises) -> Optional[Tuple[int, int]]:
-    """Extract a (start_line, end_line) tuple from various premise reference formats."""
-    if not premises and premises != 0:
+    """Extract a (start_line, end_line) tuple from any premise reference format."""
+    if premises is None:
         return None
-    
+
     curr = premises
-    # Unwrap single-element enclosing containers (e.g. ["2-4"], [(2, 4)])
     while isinstance(curr, (list, tuple)) and len(curr) == 1:
         curr = curr[0]
 
-    # Handle 2-element tuple/list e.g. (2, 4) or [2, 4]
-    if isinstance(curr, (tuple, list)) and len(curr) == 2:
-        try:
-            return (int(curr[0]), int(curr[1]))
-        except (ValueError, TypeError):
-            return None
-
-    # Handle string range representations e.g. "2-4", "1 - 7", "2–4"
     if isinstance(curr, str):
         cleaned = re.sub(r'[–—]', '-', curr.strip())
-        parts = [p.strip() for p in cleaned.split('-') if p.strip()]
-        if len(parts) == 2 and parts[0].isdigit() and parts[1].isdigit():
-            return (int(parts[0]), int(parts[1]))
+        if '-' in cleaned:
+            parts = [p.strip() for p in cleaned.split('-') if p.strip()]
+            if len(parts) == 2 and parts[0].isdigit() and parts[1].isdigit():
+                return (int(parts[0]), int(parts[1]))
+        tokens = [int(t) for t in re.findall(r'\d+', cleaned)]
+        if len(tokens) >= 2:
+            return (tokens[0], tokens[-1])
+        return None
 
-    # Fallback for flat top-level list of 2 integers e.g. premises = [2, 4]
-    if isinstance(premises, (list, tuple)) and len(premises) == 2:
-        try:
-            return (int(premises[0]), int(premises[1]))
-        except (ValueError, TypeError):
+    if isinstance(curr, (tuple, list)):
+        if not curr:
             return None
+        flat_ints = []
+        for item in curr:
+            if isinstance(item, (tuple, list)):
+                r = extract_subproof_range(item)
+                if r:
+                    return r
+            elif isinstance(item, int):
+                flat_ints.append(item)
+            elif isinstance(item, str):
+                cleaned = re.sub(r'[–—]', '-', item.strip())
+                if '-' in cleaned:
+                    parts = [p.strip() for p in cleaned.split('-') if p.strip()]
+                    if len(parts) == 2 and parts[0].isdigit() and parts[1].isdigit():
+                        return (int(parts[0]), int(parts[1]))
+                flat_ints.extend([int(t) for t in re.findall(r'\d+', cleaned)])
+
+        if len(flat_ints) >= 2:
+            return (flat_ints[0], flat_ints[-1])
 
     return None
 
@@ -150,21 +161,33 @@ def verify_line(proof: Proof, line_index: int, scope_manager: ScopeManager, line
     normalized = []
     for p in line.premises:
         if isinstance(p, str):
-            normalized.append(FOLParser.parse_reference(p))
+            ref = FOLParser.parse_reference(p)
+            if isinstance(ref, list):
+                normalized.extend(ref)
+            else:
+                normalized.append(ref)
         elif isinstance(p, (tuple, list)):
             if len(p) == 2 and isinstance(p[0], int) and isinstance(p[1], int):
                 normalized.append((p[0], p[1]))
             elif len(p) == 1 and isinstance(p[0], (tuple, list)):
                 normalized.append((p[0][0], p[0][1]))
+            elif len(p) == 1 and isinstance(p[0], str):
+                ref = FOLParser.parse_reference(p[0])
+                normalized.append(ref)
             else:
-                normalized.extend([int(x) for x in p if str(x).isdigit()])
+                for sub in p:
+                    if isinstance(sub, str):
+                        normalized.append(FOLParser.parse_reference(sub))
+                    elif isinstance(sub, int):
+                        normalized.append(sub)
         elif isinstance(p, int):
             normalized.append(p)
 
-    # Convert flat 2-integer lists [start, end] into a range tuple for subproof rules
+    # Convert flat integer sequences into a range tuple for subproof rules
     if line.rule in (InferenceRule.CONDITIONAL_INTRO, InferenceRule.NEGATION_INTRO):
-        if len(normalized) == 2 and isinstance(normalized[0], int) and isinstance(normalized[1], int):
-            normalized = [(normalized[0], normalized[1])]
+        r = extract_subproof_range(normalized)
+        if r:
+            normalized = [r]
 
     line = ProofLine(line.line_number, line.formula, line.rule, normalized)
 
