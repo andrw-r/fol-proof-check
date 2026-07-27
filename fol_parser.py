@@ -359,6 +359,8 @@ class FOLParser:
     @staticmethod
     def parse_reference(ref_str: str) -> Union[int, Tuple[int, int]]:
         """Parse references into integers or range tuples"""
+        if not isinstance(ref_str, str):
+            return ref_str
         ref_str = ref_str.strip().rstrip(',')
         ref_str = re.sub(r'[–—]', '-', ref_str)
         if '-' in ref_str:

@@ -113,23 +113,31 @@ def verify_line(proof: Proof, line_index: int, scope_manager: ScopeManager, line
     line = proof.lines[line_index]
     line_num = line.line_number
     
+    raw_premises = line.premises
+    if isinstance(raw_premises, (str, int, tuple)):
+        raw_premises = [raw_premises]
+    elif not isinstance(raw_premises, list):
+        raw_premises = list(raw_premises)
+
     normalized_premises = []
-    for p in line.premises:
-        if isinstance(p, str):
-            normalized_premises.append(FOLParser.parse_reference(p))
-        elif isinstance(p, (tuple, list)):
-            if len(p) == 2 and isinstance(p[0], int) and isinstance(p[1], int):
-                normalized_premises.append((p[0], p[1]))
+    for item in raw_premises:
+        if isinstance(item, str):
+            ref_tokens = re.findall(r'\d+\s*(?:[\-–—]|\.\.)\s*\d+|\d+', item)
+            for token in ref_tokens:
+                normalized_premises.append(FOLParser.parse_reference(token))
+        elif isinstance(item, (tuple, list)):
+            if len(item) == 2 and isinstance(item[0], int) and isinstance(item[1], int):
+                normalized_premises.append((item[0], item[1]))
             else:
-                for sub in p:
+                for sub in item:
                     if isinstance(sub, str):
                         normalized_premises.append(FOLParser.parse_reference(sub))
                     elif isinstance(sub, int):
                         normalized_premises.append(sub)
-        elif isinstance(p, int):
-            normalized_premises.append(p)
+        elif isinstance(item, int):
+            normalized_premises.append(item)
         else:
-            normalized_premises.append(p)
+            normalized_premises.append(item)
 
     # Convert flat 2-integer references [start, end] into range tuples [(start, end)] for subproof rules
     if line.rule in (InferenceRule.CONDITIONAL_INTRO, InferenceRule.NEGATION_INTRO):
@@ -204,7 +212,7 @@ def verify_line(proof: Proof, line_index: int, scope_manager: ScopeManager, line
         elif len(line.premises) == 2 and isinstance(line.premises[0], int) and isinstance(line.premises[1], int):
             start, end = line.premises[0], line.premises[1]
         else:
-            raise VerificationError(f"Line {line_num}: {line.rule} requires a subproof range reference (e.g., 2-4)")
+            raise VerificationError(f"Line {line_num}: →I requires a subproof range reference (e.g., 2-4)")
 
         # Verify start line is a premise
         if lines_by_number[start].rule != InferenceRule.PREMISE:
@@ -313,7 +321,7 @@ def verify_line(proof: Proof, line_index: int, scope_manager: ScopeManager, line
         elif len(line.premises) == 2 and isinstance(line.premises[0], int) and isinstance(line.premises[1], int):
             start, end = line.premises[0], line.premises[1]
         else:
-            raise VerificationError(f"Line {line_num}: {line.rule} requires a subproof range reference (e.g., 2-4)")
+            raise VerificationError(f"Line {line_num}: ¬I requires a subproof range reference (e.g., 2-4)")
 
         # Verify start line is a premise
         if lines_by_number[start].rule != InferenceRule.PREMISE:
