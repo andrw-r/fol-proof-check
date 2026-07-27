@@ -108,6 +108,40 @@ def extract_term(pattern: Union[Term, Formula], instance: Union[Term, Formula], 
     return None
 
 
+def extract_subproof_range(premises) -> Optional[Tuple[int, int]]:
+    """Extract a (start_line, end_line) tuple from various premise reference formats."""
+    if not premises and premises != 0:
+        return None
+    
+    curr = premises
+    # Unwrap single-element enclosing containers (e.g. ["2-4"], [(2, 4)])
+    while isinstance(curr, (list, tuple)) and len(curr) == 1:
+        curr = curr[0]
+
+    # Handle 2-element tuple/list e.g. (2, 4) or [2, 4]
+    if isinstance(curr, (tuple, list)) and len(curr) == 2:
+        try:
+            return (int(curr[0]), int(curr[1]))
+        except (ValueError, TypeError):
+            return None
+
+    # Handle string range representations e.g. "2-4", "1 - 7", "2–4"
+    if isinstance(curr, str):
+        cleaned = re.sub(r'[–—]', '-', curr.strip())
+        parts = [p.strip() for p in cleaned.split('-') if p.strip()]
+        if len(parts) == 2 and parts[0].isdigit() and parts[1].isdigit():
+            return (int(parts[0]), int(parts[1]))
+
+    # Fallback for flat top-level list of 2 integers e.g. premises = [2, 4]
+    if isinstance(premises, (list, tuple)) and len(premises) == 2:
+        try:
+            return (int(premises[0]), int(premises[1]))
+        except (ValueError, TypeError):
+            return None
+
+    return None
+
+
 def verify_line(proof: Proof, line_index: int, scope_manager: ScopeManager, lines_by_number: Dict[int, ProofLine]) -> None:
     """Strictly verify a proof line with scope management"""
     line = proof.lines[line_index]
@@ -195,13 +229,11 @@ def verify_line(proof: Proof, line_index: int, scope_manager: ScopeManager, line
 
     # Implication Introduction
     if line.rule == InferenceRule.CONDITIONAL_INTRO:
-        if len(line.premises) == 1 and isinstance(line.premises[0], (tuple, list)) and len(line.premises[0]) == 2:
-            start, end = line.premises[0][0], line.premises[0][1]
-        elif len(line.premises) == 2 and isinstance(line.premises[0], int) and isinstance(line.premises[1], int):
-            start, end = line.premises[0], line.premises[1]
-        else:
+        subproof_range = extract_subproof_range(line.premises)
+        if not subproof_range:
             rule_name = line.rule.value if hasattr(line.rule, 'value') else str(line.rule)
             raise VerificationError(f"Line {line_num}: {rule_name} requires a subproof range reference (e.g., 2-4)")
+        start, end = subproof_range
 
         # Verify start line is a premise
         if lines_by_number[start].rule != InferenceRule.PREMISE:
@@ -305,13 +337,11 @@ def verify_line(proof: Proof, line_index: int, scope_manager: ScopeManager, line
     
     # Negation Introduction
     elif line.rule == InferenceRule.NEGATION_INTRO:
-        if len(line.premises) == 1 and isinstance(line.premises[0], (tuple, list)) and len(line.premises[0]) == 2:
-            start, end = line.premises[0][0], line.premises[0][1]
-        elif len(line.premises) == 2 and isinstance(line.premises[0], int) and isinstance(line.premises[1], int):
-            start, end = line.premises[0], line.premises[1]
-        else:
+        subproof_range = extract_subproof_range(line.premises)
+        if not subproof_range:
             rule_name = line.rule.value if hasattr(line.rule, 'value') else str(line.rule)
             raise VerificationError(f"Line {line_num}: {rule_name} requires a subproof range reference (e.g., 2-4)")
+        start, end = subproof_range
 
         # Verify start line is a premise
         if lines_by_number[start].rule != InferenceRule.PREMISE:
