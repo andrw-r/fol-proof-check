@@ -37,7 +37,26 @@ class FOLParser:
         
         # Existential Introduction
         'EI': 'EXISTENTIAL_INTRO',
-        '∃I': 'EXISTENTIAL_INTRO'
+        '∃I': 'EXISTENTIAL_INTRO',
+        
+        # Add Conditional Introduction aliases
+        '→I': 'CONDITIONAL_INTRO',
+        '->I': 'CONDITIONAL_INTRO',
+        '→Intro': 'CONDITIONAL_INTRO',
+        '->Intro': 'CONDITIONAL_INTRO',
+        'IMPL_INTRO': 'CONDITIONAL_INTRO',
+        'IMP_I': 'CONDITIONAL_INTRO',
+        
+        # Add other missing rules
+        '⊥I': 'CONTRADICTION_INTRO',
+        '⊥E': 'CONTRADICTION_ELIM',
+        '¬I': 'NEGATION_INTRO',
+        '¬E': 'NEGATION_ELIM',
+        'VI': 'DISJUNCTION_INTRO',
+        'VE': 'DISJUNCTION_ELIM',
+        'R': 'REITERATION',
+        'REIT': 'REITERATION',
+        'RI': 'REITERATION',
     }
 
     def __init__(self):
@@ -268,7 +287,16 @@ class FOLParser:
                 "AND_INTRO": InferenceRule.AND_INTRO,
                 "AND_ELIM": InferenceRule.AND_ELIM,
                 "UNIVERSAL_ELIM": InferenceRule.UNIVERSAL_ELIM,
-                "EXISTENTIAL_INTRO": InferenceRule.EXISTENTIAL_INTRO
+                "EXISTENTIAL_INTRO": InferenceRule.EXISTENTIAL_INTRO,
+                # Add missing rules to rule_map
+                "CONDITIONAL_INTRO": InferenceRule.CONDITIONAL_INTRO,
+                "CONTRADICTION_INTRO": InferenceRule.CONTRADICTION_INTRO,
+                "CONTRADICTION_ELIM": InferenceRule.CONTRADICTION_ELIM,
+                "NEGATION_INTRO": InferenceRule.NEGATION_INTRO,
+                "NEGATION_ELIM": InferenceRule.NEGATION_ELIM,
+                "DISJUNCTION_INTRO": InferenceRule.DISJUNCTION_INTRO,
+                "DISJUNCTION_ELIM": InferenceRule.DISJUNCTION_ELIM,
+                "REITERATION": InferenceRule.REITERATION
             }
             
             if rule_name not in rule_map:
