@@ -138,7 +138,7 @@ def verify_line(proof: Proof, line_index: int, scope_manager: ScopeManager, line
                     raise VerificationError(f"Line {line_num}: Reference {ref} not in accessible lines")
             if ref not in mapping:
                 raise VerificationError(f"Line {line_num}: Invalid reference to missing line {ref}")
-        elif isinstance(ref, tuple) and len(ref) == 2:
+        elif isinstance(ref, (tuple, list)) and len(ref) == 2:
             # Subproof range reference
             start, end = ref
             if start >= end or end >= line_num:
@@ -175,14 +175,12 @@ def verify_line(proof: Proof, line_index: int, scope_manager: ScopeManager, line
 
     # Implication Introduction
     if line.rule == InferenceRule.CONDITIONAL_INTRO:
-        if len(line.premises) != 1:
-            raise VerificationError(f"Line {line_num}: →I requires exactly one subproof range reference")
-        
-        ref = line.premises[0]
-        if not (isinstance(ref, (tuple, list)) and len(ref) == 2):
-            raise VerificationError(f"Line {line_num}: →I reference must be a subproof range, got {type(ref).__name__}: {ref}")
-        
-        start, end = ref
+        if len(line.premises) == 2 and isinstance(line.premises[0], int) and isinstance(line.premises[1], int):
+            start, end = line.premises[0], line.premises[1]
+        elif len(line.premises) == 1 and isinstance(line.premises[0], (tuple, list)) and len(line.premises[0]) == 2:
+            start, end = line.premises[0][0], line.premises[0][1]
+        else:
+            raise VerificationError(f"Line {line_num}: →I requires a subproof range reference (e.g., 2-4)")
         
         # Verify start line is a premise
         if lines_by_number[start].rule != InferenceRule.PREMISE:
@@ -286,14 +284,12 @@ def verify_line(proof: Proof, line_index: int, scope_manager: ScopeManager, line
     
     # Negation Introduction
     elif line.rule == InferenceRule.NEGATION_INTRO:
-        if len(line.premises) != 1:
-            raise VerificationError(f"Line {line_num}: ¬I requires exactly one subproof range reference")
-        
-        ref = line.premises[0]
-        if not (isinstance(ref, (tuple, list)) and len(ref) == 2):
-            raise VerificationError(f"Line {line_num}: ¬I reference must be a subproof range, got {type(ref).__name__}: {ref}")
-        
-        start, end = ref
+        if len(line.premises) == 2 and isinstance(line.premises[0], int) and isinstance(line.premises[1], int):
+            start, end = line.premises[0], line.premises[1]
+        elif len(line.premises) == 1 and isinstance(line.premises[0], (tuple, list)) and len(line.premises[0]) == 2:
+            start, end = line.premises[0][0], line.premises[0][1]
+        else:
+            raise VerificationError(f"Line {line_num}: ¬I requires a subproof range reference (e.g., 2-4)")
         
         # Verify start line is a premise
         if lines_by_number[start].rule != InferenceRule.PREMISE:
