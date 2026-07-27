@@ -376,6 +376,13 @@ class FOLParser:
         except ValueError:
             raise ParseError(f"Invalid reference: {ref_str}")
 
+    def parse_reference_field(self, ref_str: str) -> List[Union[int, Tuple[int, int]]]:
+        """Parse a reference string into discrete line numbers or range tuples"""
+        if not ref_str or not ref_str.strip():
+            return []
+        ref_tokens = re.findall(r'\d+\s*(?:[\-–—]|\.\.)\s*\d+|\d+', ref_str)
+        return [self.parse_reference(token) for token in ref_tokens]
+
     def parse_proof(self, proof_text: str) -> Proof:
         """Parse proof text into a Proof object"""
         from ast_nodes import (
@@ -458,8 +465,7 @@ class FOLParser:
             if rule != InferenceRule.PREMISE and len(rule_parts) > 1:
                 try:
                     ref_str = ' '.join(rule_parts[1:])
-                    ref_tokens = re.findall(r'\d+\s*(?:[\-–—]|\.\.)\s*\d+|\d+', ref_str)
-                    premises = [self.parse_reference(token) for token in ref_tokens]
+                    premises = self.parse_reference_field(ref_str)
                 except ParseError as e:
                     raise ParseError(f"Invalid premise reference: {str(e)}")
             
