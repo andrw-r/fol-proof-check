@@ -102,6 +102,23 @@
             padding: 5px 10px;
             cursor: pointer;
         }
+
+        /* --- wired-icon-button delete button styling --- */
+        wired-icon-button.delete-btn {
+            --wired-icon-size: 20px;
+            --wired-item-icon-color: #333;
+            min-width: 30px;
+            min-height: 30px;
+            padding: 5px;
+            margin: 0 5px;
+            background: transparent;
+            transition: color 0.2s;
+        }
+
+        wired-icon-button.delete-btn:hover {
+            --wired-item-icon-color: #d9534f;
+        }
+        /* --- end delete button styling --- */
     </style>
 </head>
 <body>
@@ -183,7 +200,7 @@
                                  placeholder="Refs"
                                  data-field="refs"
                                  id="refs-${index}"></wired-input>
-                    <button class="delete-btn">✕</button>
+                    <wired-icon-button class="delete-btn" id="delete-btn-${index}">✕</wired-icon-button>
                 `;
                 
                 // Initialize values after element creation
@@ -205,7 +222,7 @@
                 });
                 
                 // Add delete handler with subproof cascade
-                const deleteBtn = row.querySelector('.delete-btn');
+                const deleteBtn = row.querySelector('wired-icon-button.delete-btn');
                 deleteBtn.addEventListener('click', () => {
                     const targetDepth = proofState[index].depth;
                     let isSubproofStart = false;
