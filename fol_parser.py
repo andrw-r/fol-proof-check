@@ -364,23 +364,13 @@ class FOLParser:
         ref_str = ref_str.strip().rstrip(',')
         ref_str = re.sub(r'[–—]', '-', ref_str)
         if '-' in ref_str:
-            parts = ref_str.split('-')
-            if len(parts) == 2:
-                try:
-                    start = int(parts[0].strip())
-                    end = int(parts[1].strip())
-                    return (start, end)
-                except ValueError:
-                    pass
+            parts = [p.strip() for p in ref_str.split('-') if p.strip()]
+            if len(parts) == 2 and parts[0].isdigit() and parts[1].isdigit():
+                return (int(parts[0]), int(parts[1]))
         if '..' in ref_str:
-            parts = ref_str.split('..')
-            if len(parts) == 2:
-                try:
-                    start = int(parts[0].strip())
-                    end = int(parts[1].strip())
-                    return (start, end)
-                except ValueError:
-                    pass
+            parts = [p.strip() for p in ref_str.split('..') if p.strip()]
+            if len(parts) == 2 and parts[0].isdigit() and parts[1].isdigit():
+                return (int(parts[0]), int(parts[1]))
         try:
             return int(ref_str)
         except ValueError:
