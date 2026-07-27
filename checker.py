@@ -1,3 +1,5 @@
+import re
+from fol_parser import FOLParser
 from ast_nodes import *
 from ast_nodes import CONTRADICTION
 from substitution import substitute_formula, VariableCaptureError
@@ -111,10 +113,39 @@ def verify_line(proof: Proof, line_index: int, scope_manager: ScopeManager, line
     line = proof.lines[line_index]
     line_num = line.line_number
     
-    # Normalize premises for subproof range rules if passed as [start, end]
+    # Normalize raw line.premises into structured references (ints or (start, end) tuples)
+    raw_premises = line.premises
+    if isinstance(raw_premises, (str, int, tuple)):
+        raw_premises = [raw_premises]
+    elif not isinstance(raw_premises, list):
+        raw_premises = list(raw_premises)
+
+    normalized_premises = []
+    for item in raw_premises:
+        if isinstance(item, int):
+            normalized_premises.append(item)
+        elif isinstance(item, (tuple, list)):
+            if len(item) == 2 and isinstance(item[0], int) and isinstance(item[1], int):
+                normalized_premises.append((int(item[0]), int(item[1])))
+            elif len(item) == 1 and isinstance(item[0], str):
+                normalized_premises.append(FOLParser.parse_reference(item[0]))
+            else:
+                for subitem in item:
+                    if isinstance(subitem, int):
+                        normalized_premises.append(subitem)
+                    elif isinstance(subitem, str):
+                        normalized_premises.append(FOLParser.parse_reference(subitem))
+        elif isinstance(item, str):
+            ref_tokens = re.findall(r'\d+\s*(?:[\-–—]|\.\.)\s*\d+|\d+', item)
+            for token in ref_tokens:
+                normalized_premises.append(FOLParser.parse_reference(token))
+
+    # Convert flat two-integer lists [start, end] into subproof range tuples [(start, end)] for subproof rules
     if line.rule in (InferenceRule.CONDITIONAL_INTRO, InferenceRule.NEGATION_INTRO):
-        if len(line.premises) == 2 and isinstance(line.premises[0], int) and isinstance(line.premises[1], int):
-            line = ProofLine(line.line_number, line.formula, line.rule, [(line.premises[0], line.premises[1])])
+        if len(normalized_premises) == 2 and isinstance(normalized_premises[0], int) and isinstance(normalized_premises[1], int):
+            normalized_premises = [(normalized_premises[0], normalized_premises[1])]
+
+    line = ProofLine(line.line_number, line.formula, line.rule, normalized_premises)
 
     mapping = {p.line_number: p.formula for p in proof.lines[:line_index]}
 
