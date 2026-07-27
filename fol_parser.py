@@ -24,55 +24,90 @@ class FOLParser:
         'MP': 'MODUS_PONENS',
         '->E': 'MODUS_PONENS',
         '→E': 'MODUS_PONENS',
+        '=>E': 'MODUS_PONENS',
+        '>E': 'MODUS_PONENS',
+        '⊃E': 'MODUS_PONENS',
         
         # And Introduction
         '&I': 'AND_INTRO',
         '∧I': 'AND_INTRO',
         'ANDI': 'AND_INTRO',
-        # And Introduction (/\I)
         r'/\I': 'AND_INTRO',
-
-        # And Elimination (/\E)
-        r'/\E':'AND_ELIM',
-
-        # Or Introduction (\/I)
-        r'\/I': 'DISJUNCTION_INTRO',
-
-        # Or Elimination (\/E)
-        r'\/E': 'DISJUNCTION_ELIM',
+        '^I': 'AND_INTRO',
+        '.I': 'AND_INTRO',
+        '*I': 'AND_INTRO',
+        
         # And Elimination
-        '&E': 'AND_ELIM', 
+        r'/\E': 'AND_ELIM',
+        '&E': 'AND_ELIM',
         '∧E': 'AND_ELIM',
         'ANDE': 'AND_ELIM',
+        '^E': 'AND_ELIM',
+        '.E': 'AND_ELIM',
+        '*E': 'AND_ELIM',
         
-        # Universal Elimination
-        'UE': 'UNIVERSAL_ELIM',
-        'AE': 'UNIVERSAL_ELIM',
-        '∀E': 'UNIVERSAL_ELIM',
+        # Or Introduction
+        r'\/I': 'DISJUNCTION_INTRO',
+        'vI': 'DISJUNCTION_INTRO',
+        '∨I': 'DISJUNCTION_INTRO',
         
-        # Existential Introduction
-        'EI': 'EXISTENTIAL_INTRO',
-        '∃I': 'EXISTENTIAL_INTRO',
+        # Or Elimination
+        r'\/E': 'DISJUNCTION_ELIM',
+        'vE': 'DISJUNCTION_ELIM',
+        '∨E': 'DISJUNCTION_ELIM',
         
-        # Add Conditional Introduction aliases
+        # Implication Introduction
         '→I': 'CONDITIONAL_INTRO',
         '->I': 'CONDITIONAL_INTRO',
         '→Intro': 'CONDITIONAL_INTRO',
         '->Intro': 'CONDITIONAL_INTRO',
         'IMPL_INTRO': 'CONDITIONAL_INTRO',
         'IMP_I': 'CONDITIONAL_INTRO',
+        '=>I': 'CONDITIONAL_INTRO',
+        '>I': 'CONDITIONAL_INTRO',
+        '⊃I': 'CONDITIONAL_INTRO',
         
-        # Add other missing rules
-        '⊥I': 'CONTRADICTION_INTRO',
-        '⊥E': 'CONTRADICTION_ELIM',
+        # Negation Rules
         '¬I': 'NEGATION_INTRO',
         '~I': 'NEGATION_INTRO',
+        '-I': 'NEGATION_INTRO',
+        '−I': 'NEGATION_INTRO',
         '¬E': 'NEGATION_ELIM',
         '~E': 'NEGATION_ELIM',
-        'VI': 'DISJUNCTION_INTRO',
-        'vI': 'DISJUNCTION_INTRO',
-        'vE': 'DISJUNCTION_ELIM',
-        'VE': 'DISJUNCTION_ELIM',
+        '-E': 'NEGATION_ELIM',
+        '−E': 'NEGATION_ELIM',
+        
+        # Contradiction Rules
+        '⊥I': 'CONTRADICTION_INTRO',
+        'XXI': 'CONTRADICTION_INTRO',
+        '#I': 'CONTRADICTION_INTRO',
+        '⊥E': 'CONTRADICTION_ELIM',
+        'XXE': 'CONTRADICTION_ELIM',
+        '#E': 'CONTRADICTION_ELIM',
+        
+        # Quantifier Rules
+        '∀I': 'UNIVERSAL_INTRO',
+        'AI': 'UNIVERSAL_INTRO',
+        '∀E': 'UNIVERSAL_ELIM',
+        'AE': 'UNIVERSAL_ELIM',
+        '∃I': 'EXISTENTIAL_INTRO',
+        'EI': 'EXISTENTIAL_INTRO',
+        '∃E': 'EXISTENTIAL_ELIM',
+        'EE': 'EXISTENTIAL_ELIM',
+        
+        # Biconditional Rules
+        '<->I': 'BICONDITIONAL_INTRO',
+        '↔I': 'BICONDITIONAL_INTRO',
+        '≡I': 'BICONDITIONAL_INTRO',
+        '=I': 'BICONDITIONAL_INTRO',
+        '<>I': 'BICONDITIONAL_INTRO',
+        '<->E': 'BICONDITIONAL_ELIM',
+        '↔E': 'BICONDITIONAL_ELIM',
+        '≡E': 'BICONDITIONAL_ELIM',
+        '=E': 'BICONDITIONAL_ELIM',
+        '<>E': 'BICONDITIONAL_ELIM',
+        
+        # Reiteration
         'R': 'REITERATION',
         'REIT': 'REITERATION',
         'RI': 'REITERATION',
@@ -90,8 +125,8 @@ class FOLParser:
             ('DOT',           r'\.'),
             ('LOGICAL_NOT',   r'¬'),
             ('LOGICAL_AND',   r'∧'),
-            ('LOGICAL_OR',    r'∨|v|\|'),  # Expanded to match multiple representations
-            ('LOGICAL_IMPLY', r'→'),  # Unified implication token
+            ('LOGICAL_OR',    r'∨'),
+            ('LOGICAL_IMPLY', r'→'),
             ('BICONDITIONAL', r'↔'),
             ('FORALL',        r'∀'),
             ('EXISTS',        r'∃'),
@@ -104,35 +139,29 @@ class FOLParser:
     def _normalize_shorthands(self, text: str) -> str:
         """Replace various logical symbol shorthands with canonical forms"""
         # Negation
-        text = re.sub(r'[~!]', '¬', text)
+        text = re.sub(r'[~\-−]', '¬', text)
         
-        # Conjunction - replace &, *, ^, AND with ∧
-        text = re.sub(r'[&*^]', '∧', text)
-        text = re.sub(r'\b(and)\b', '∧', text, flags=re.IGNORECASE)
+        # Conjunction
+        text = re.sub(r'[\^&\.\*]', '∧', text)
         
-        # Enhanced disjunction handling
-        text = re.sub(r'(?i)(?<![a-z0-9_])v(?![a-z0-9_])', '∨', text)
-        text = re.sub(r'\b(or)\b', '∨', text, flags=re.IGNORECASE)
-        text = re.sub(r'\|', '∨', text)
+        # Disjunction (standalone 'v' only)
+        text = re.sub(r'(?<![a-zA-Z0-9_])v(?![a-zA-Z0-9_])', '∨', text)
         
-        # Unified implication handling
-        text = re.sub(r'->|=>|\\to|\\rightarrow|⊃', '→', text)
+        # Conditional
+        text = re.sub(r'[⇒⊃>]|->', '→', text)
         
         # Biconditional
-        text = re.sub(r'(≡|<->|<=>)', '↔', text)
+        text = re.sub(r'[≡]|<>|=', '↔', text)
+        text = re.sub(r'<->', '↔', text)  # Special case for multi-char
         
         # Contradiction
-        text = re.sub(r'(XX|#|\bbottom\b)', '⊥', text)
+        text = re.sub(r'XX|#', '⊥', text)
         
         # Quantifiers
-        text = re.sub(r'\bforall\b', '∀', text, flags=re.IGNORECASE)
-        text = re.sub(r'\bexists\b', '∃', text, flags=re.IGNORECASE)
-        text = re.sub(r'\\V|/\\\\', '∀', text)
-        text = re.sub(r'\\3|\\\\/', '∃', text)
-        
-        # Prefix quantifiers
-        text = re.sub(r'\(?A([a-z])\)?', r'∀\1', text)  # Ax -> ∀x
-        text = re.sub(r'\(?E([a-z])\)?', r'∃\1', text)  # Ex -> ∃x
+        text = re.sub(r'\(?A([a-w])\)?', r'∀\1.', text)  # Ax -> ∀x.
+        text = re.sub(r'\(?E([a-w])\)?', r'∃\1.', text)  # Ex -> ∃x.
+        text = re.sub(r'/\\\s*([a-w])', r'∀\1.', text)   # /\x -> ∀x.
+        text = re.sub(r'\\/\s*([a-w])', r'∃\1.', text)   # \/x -> ∃x.
         
         return text
 
