@@ -198,10 +198,39 @@
                     });
                 });
                 
-                // Add delete handler
+                // Add delete handler with subproof cascade
                 const deleteBtn = row.querySelector('.delete-btn');
                 deleteBtn.addEventListener('click', () => {
-                    proofState.splice(index, 1);
+                    const targetDepth = proofState[index].depth;
+                    let isSubproofStart = false;
+
+                    // Determine if this line starts a subproof
+                    if (index === 0 && targetDepth > 0) {
+                        isSubproofStart = true;
+                    } else if (index > 0) {
+                        const prevDepth = proofState[index - 1].depth;
+                        isSubproofStart = targetDepth > prevDepth;
+                    }
+
+                    if (isSubproofStart) {
+                        // Find all lines in this subproof block
+                        let endIndex = index + 1;
+                        while (endIndex < proofState.length && 
+                               proofState[endIndex].depth >= targetDepth) {
+                            endIndex++;
+                        }
+                        proofState.splice(index, endIndex - index);
+                    } else {
+                        // Regular single-line deletion
+                        proofState.splice(index, 1);
+                    }
+
+                    // Update global state
+                    currentDepth = proofState.length > 0 
+                        ? proofState[proofState.length - 1].depth 
+                        : 0;
+                    endSubproofBtn.disabled = currentDepth === 0;
+                    
                     renderProof();
                 });
                 
