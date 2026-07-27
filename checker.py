@@ -1,4 +1,5 @@
 from ast_nodes import *
+from ast_nodes import CONTRADICTION
 from substitution import substitute_formula, VariableCaptureError
 from typing import List, Tuple, Dict, Optional, Set, Union
 from collections import deque

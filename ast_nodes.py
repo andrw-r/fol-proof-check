@@ -156,3 +156,5 @@ class Proof:
 
     def __str__(self) -> str:
         return "\n".join(str(line) for line in self.lines)
+
+CONTRADICTION = Predicate("⊥", [])
