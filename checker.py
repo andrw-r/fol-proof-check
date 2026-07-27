@@ -110,6 +110,12 @@ def verify_line(proof: Proof, line_index: int, scope_manager: ScopeManager, line
     """Strictly verify a proof line with scope management"""
     line = proof.lines[line_index]
     line_num = line.line_number
+    
+    # Normalize premises for subproof range rules if passed as [start, end]
+    if line.rule in (InferenceRule.CONDITIONAL_INTRO, InferenceRule.NEGATION_INTRO):
+        if len(line.premises) == 2 and isinstance(line.premises[0], int) and isinstance(line.premises[1], int):
+            line = ProofLine(line.line_number, line.formula, line.rule, [(line.premises[0], line.premises[1])])
+
     mapping = {p.line_number: p.formula for p in proof.lines[:line_index]}
 
     # Add current line to scope BEFORE processing
@@ -171,10 +177,13 @@ def verify_line(proof: Proof, line_index: int, scope_manager: ScopeManager, line
 
     # Implication Introduction
     if line.rule == InferenceRule.CONDITIONAL_INTRO:
-        if not line.premises or not isinstance(line.premises[0], (tuple, list)) or len(line.premises[0]) != 2:
-            raise VerificationError(f"Line {line_num}: →I requires a subproof range reference (e.g., 2-4)")
-        start, end = line.premises[0]
-        
+        if len(line.premises) == 1 and isinstance(line.premises[0], (tuple, list)) and len(line.premises[0]) == 2:
+            start, end = line.premises[0]
+        elif len(line.premises) == 2 and isinstance(line.premises[0], int) and isinstance(line.premises[1], int):
+            start, end = line.premises[0], line.premises[1]
+        else:
+            raise VerificationError(f"Line {line_num}: {line.rule} requires a subproof range reference (e.g., 2-4)")
+
         # Verify start line is a premise
         if lines_by_number[start].rule != InferenceRule.PREMISE:
             raise VerificationError(f"Line {line_num}: Subproof start line {start} must be a PREMISE")
@@ -277,10 +286,13 @@ def verify_line(proof: Proof, line_index: int, scope_manager: ScopeManager, line
     
     # Negation Introduction
     elif line.rule == InferenceRule.NEGATION_INTRO:
-        if not line.premises or not isinstance(line.premises[0], (tuple, list)) or len(line.premises[0]) != 2:
-            raise VerificationError(f"Line {line_num}: ¬I requires a subproof range reference (e.g., 2-4)")
-        start, end = line.premises[0]
-        
+        if len(line.premises) == 1 and isinstance(line.premises[0], (tuple, list)) and len(line.premises[0]) == 2:
+            start, end = line.premises[0]
+        elif len(line.premises) == 2 and isinstance(line.premises[0], int) and isinstance(line.premises[1], int):
+            start, end = line.premises[0], line.premises[1]
+        else:
+            raise VerificationError(f"Line {line_num}: {line.rule} requires a subproof range reference (e.g., 2-4)")
+
         # Verify start line is a premise
         if lines_by_number[start].rule != InferenceRule.PREMISE:
             raise VerificationError(f"Line {line_num}: Subproof start line {start} must be a PREMISE")
@@ -499,9 +511,9 @@ def verify_line(proof: Proof, line_index: int, scope_manager: ScopeManager, line
         if len(premises) != 1:
             raise VerificationError(f"Line {line_num}: ~~E requires exactly 1 premise")
         premise_formula = premises[0]
-        if not isinstance(premise_formula, Not) or not isinstance(premise_formula.operand, Not):
+        if not isinstance(premise_formula, Not) or not isinstance(premise_formula.formula, Not):
             raise VerificationError(f"Line {line_num}: ~~E premise must be a double negation")
-        inner_formula = premise_formula.operand.operand
+        inner_formula = premise_formula.formula.formula
         if line.formula != inner_formula:
             raise VerificationError(f"Line {line_num}: ~~E conclusion must match inner formula of double negation")
 
