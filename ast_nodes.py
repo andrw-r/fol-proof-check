@@ -46,6 +46,10 @@ class Predicate:
 class Not:
     formula: Formula
 
+    @property
+    def operand(self) -> Formula:
+        return self.formula
+
     def __eq__(self, other) -> bool:
         return isinstance(other, Not) and self.formula == other.formula
 

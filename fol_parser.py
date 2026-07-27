@@ -360,6 +360,7 @@ class FOLParser:
     def parse_reference(ref_str: str) -> Union[int, Tuple[int, int]]:
         """Parse references into integers or range tuples"""
         ref_str = ref_str.strip().rstrip(',')
+        ref_str = re.sub(r'[–—]', '-', ref_str)
         if '-' in ref_str:
             parts = ref_str.split('-')
             if len(parts) == 2:
@@ -466,15 +467,9 @@ class FOLParser:
             
             if rule != InferenceRule.PREMISE and len(rule_parts) > 1:
                 try:
-                    # Parse references without splitting ranges
                     ref_str = ' '.join(rule_parts[1:])
-                    # Handle comma-separated references
-                    refs = []
-                    for part in ref_str.split(','):
-                        part = part.strip()
-                        if part:
-                            refs.append(self.parse_reference(part))
-                    premises = refs
+                    ref_tokens = re.findall(r'\d+\s*(?:[\-–—]|\.\.)\s*\d+|\d+', ref_str)
+                    premises = [self.parse_reference(token) for token in ref_tokens]
                 except ParseError as e:
                     raise ParseError(f"Invalid premise reference: {str(e)}")
             

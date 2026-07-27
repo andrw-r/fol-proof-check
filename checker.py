@@ -180,7 +180,7 @@ def verify_line(proof: Proof, line_index: int, scope_manager: ScopeManager, line
         
         ref = line.premises[0]
         if not (isinstance(ref, (tuple, list)) and len(ref) == 2):
-            raise VerificationError(f"Line {line_num}: →I reference must be a subproof range, got {type(ref)}: {ref}")
+            raise VerificationError(f"Line {line_num}: →I reference must be a subproof range, got {type(ref).__name__}: {ref}")
         
         start, end = ref
         
@@ -291,7 +291,7 @@ def verify_line(proof: Proof, line_index: int, scope_manager: ScopeManager, line
         
         ref = line.premises[0]
         if not (isinstance(ref, (tuple, list)) and len(ref) == 2):
-            raise VerificationError(f"Line {line_num}: ¬I reference must be a subproof range, got {type(ref)}: {ref}")
+            raise VerificationError(f"Line {line_num}: ¬I reference must be a subproof range, got {type(ref).__name__}: {ref}")
         
         start, end = ref
         
@@ -512,11 +512,12 @@ def verify_line(proof: Proof, line_index: int, scope_manager: ScopeManager, line
     elif line.rule == InferenceRule.DOUBLE_NEGATION_ELIM:
         if len(premises) != 1:
             raise VerificationError(f"Line {line_num}: ~~E requires exactly 1 premise")
-        if not isinstance(premises[0], Not) or not isinstance(premises[0].formula, Not):
+        premise_formula = premises[0]
+        if not isinstance(premise_formula, Not) or not isinstance(premise_formula.operand, Not):
             raise VerificationError(f"Line {line_num}: ~~E premise must be a double negation")
-        inner_formula = premises[0].formula.formula
+        inner_formula = premise_formula.operand.operand
         if line.formula != inner_formula:
-            raise VerificationError(f"Line {line_num}: ~~E conclusion must be the inner formula of the double negation")
+            raise VerificationError(f"Line {line_num}: ~~E conclusion must match inner formula of double negation")
 
     # Default: unknown rule
     else:
