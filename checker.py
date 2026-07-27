@@ -110,31 +110,38 @@ def extract_term(pattern: Union[Term, Formula], instance: Union[Term, Formula], 
 
 def extract_subproof_range(premises) -> Optional[Tuple[int, int]]:
     """Extract a (start_line, end_line) tuple from explicit range representations."""
-    if premises is None:
-        return None
-
-    curr = premises
-    # Unwrap single-element enclosing collections e.g. [(2, 4)], ["2-4"]
-    while isinstance(curr, (list, tuple)) and len(curr) == 1:
-        curr = curr[0]
-
-    # Handle lists/tuples with length >= 2 by taking first and last element
-    if isinstance(curr, (tuple, list)) and len(curr) >= 2:
-        try:
-            return (int(curr[0]), int(curr[-1]))
-        except (ValueError, TypeError):
+    print(f"[DEBUG extract_subproof_range] IN: {premises!r} (type: {type(premises).__name__})")
+    
+    def _extract() -> Optional[Tuple[int, int]]:
+        if premises is None:
             return None
 
-    # Range string e.g. "2-4", "1 - 7", "2–4"
-    if isinstance(curr, str):
-        cleaned = re.sub(r'[–—]', '-', curr.strip())
-        if '-' in cleaned:
-            parts = [p.strip() for p in cleaned.split('-') if p.strip()]
-            if len(parts) == 2 and parts[0].isdigit() and parts[1].isdigit():
-                return (int(parts[0]), int(parts[1]))
+        curr = premises
+        # Unwrap single-element enclosing collections e.g. [(2, 4)], ["2-4"]
+        while isinstance(curr, (list, tuple)) and len(curr) == 1:
+            curr = curr[0]
+
+        # Handle lists/tuples with length >= 2 by taking first and last element
+        if isinstance(curr, (tuple, list)) and len(curr) >= 2:
+            try:
+                return (int(curr[0]), int(curr[-1]))
+            except (ValueError, TypeError):
+                return None
+
+        # Range string e.g. "2-4", "1 - 7", "2–4"
+        if isinstance(curr, str):
+            cleaned = re.sub(r'[–—]', '-', curr.strip())
+            if '-' in cleaned:
+                parts = [p.strip() for p in cleaned.split('-') if p.strip()]
+                if len(parts) == 2 and parts[0].isdigit() and parts[1].isdigit():
+                    return (int(parts[0]), int(parts[1]))
+            return None
+
         return None
 
-    return None
+    res = _extract()
+    print(f"[DEBUG extract_subproof_range] OUT: {res!r}")
+    return res
 
 
 def verify_line(proof: Proof, line_index: int, scope_manager: ScopeManager, lines_by_number: Dict[int, ProofLine]) -> None:
@@ -349,6 +356,7 @@ def verify_line(proof: Proof, line_index: int, scope_manager: ScopeManager, line
     
     # Negation Introduction
     elif line.rule == InferenceRule.NEGATION_INTRO:
+        print(f"[DEBUG verify_negation_intro] Line {line.line_number} rule={line.rule!r} premises={line.premises!r}")
         subproof_range = extract_subproof_range(line.premises)
         if not subproof_range:
             rule_name = line.rule.value if hasattr(line.rule, 'value') else str(line.rule)
