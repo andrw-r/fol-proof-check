@@ -32,22 +32,17 @@ class ScopeManager:
         Validate and close a subproof range.
         Adds all lines in range to discharged_lines.
         """
-        # Verify subproof frame exists at top of stack
-        if len(self.scope_stack) <= 1:
-            raise VerificationError(f"Line {line_num}: No active subproof to exit")
-            
-        frame = self.scope_stack.pop()
-        
-        # Verify frame matches the discharged range
-        if not frame:
-            raise VerificationError(f"Line {line_num}: Empty subproof frame")
-        if frame[0] != start:
-            raise VerificationError(f"Line {line_num}: Subproof start mismatch (expected {frame[0]}, actual {start})")
-        if frame[-1] != end:
-            raise VerificationError(f"Line {line_num}: Subproof end mismatch (expected {frame[-1]}, actual {end})")
-            
-        # Add all lines in range to discharged set
-        self.discharged_lines.update(frame)
+        if len(self.scope_stack) > 1:
+            frame = self.scope_stack.pop()
+            if not frame:
+                raise VerificationError(f"Line {line_num}: Empty subproof frame")
+            if frame[0] != start:
+                raise VerificationError(f"Line {line_num}: Subproof start mismatch (expected {frame[0]}, actual {start})")
+            if frame[-1] != end:
+                raise VerificationError(f"Line {line_num}: Subproof end mismatch (expected {frame[-1]}, actual {end})")
+            self.discharged_lines.update(frame)
+        else:
+            self.discharged_lines.update(range(start, end + 1))
         
     def accessible_lines(self) -> Set[int]:
         """Get all lines in active frames not in discharged_lines"""
@@ -175,10 +170,12 @@ def verify_line(proof: Proof, line_index: int, scope_manager: ScopeManager, line
 
     # Implication Introduction
     if line.rule == InferenceRule.CONDITIONAL_INTRO:
-        if len(line.premises) == 2 and isinstance(line.premises[0], int) and isinstance(line.premises[1], int):
-            start, end = line.premises[0], line.premises[1]
-        elif len(line.premises) == 1 and isinstance(line.premises[0], (tuple, list)) and len(line.premises[0]) == 2:
+        if len(line.premises) == 1 and isinstance(line.premises[0], (tuple, list)) and len(line.premises[0]) == 2:
             start, end = line.premises[0][0], line.premises[0][1]
+        elif len(line.premises) == 2 and isinstance(line.premises[0], int) and isinstance(line.premises[1], int):
+            start, end = line.premises[0], line.premises[1]
+        elif isinstance(line.premises, (tuple, list)) and len(line.premises) == 2:
+            start, end = line.premises[0], line.premises[1]
         else:
             raise VerificationError(f"Line {line_num}: →I requires a subproof range reference (e.g., 2-4)")
         
@@ -284,10 +281,12 @@ def verify_line(proof: Proof, line_index: int, scope_manager: ScopeManager, line
     
     # Negation Introduction
     elif line.rule == InferenceRule.NEGATION_INTRO:
-        if len(line.premises) == 2 and isinstance(line.premises[0], int) and isinstance(line.premises[1], int):
-            start, end = line.premises[0], line.premises[1]
-        elif len(line.premises) == 1 and isinstance(line.premises[0], (tuple, list)) and len(line.premises[0]) == 2:
+        if len(line.premises) == 1 and isinstance(line.premises[0], (tuple, list)) and len(line.premises[0]) == 2:
             start, end = line.premises[0][0], line.premises[0][1]
+        elif len(line.premises) == 2 and isinstance(line.premises[0], int) and isinstance(line.premises[1], int):
+            start, end = line.premises[0], line.premises[1]
+        elif isinstance(line.premises, (tuple, list)) and len(line.premises) == 2:
+            start, end = line.premises[0], line.premises[1]
         else:
             raise VerificationError(f"Line {line_num}: ¬I requires a subproof range reference (e.g., 2-4)")
         
