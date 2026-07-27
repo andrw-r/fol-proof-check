@@ -144,6 +144,13 @@ class FOLParser:
         ]
         self.token_regex = '|'.join(f'(?P<{pair[0]}>{pair[1]})' for pair in self.token_specification)
         self.token_pattern = re.compile(self.token_regex)
+        self._validate_rule_mappings()
+
+    def _validate_rule_mappings(self):
+        """Ensure all RULE_ALIASES values exist in InferenceRule"""
+        for alias, target in self.RULE_ALIASES.items():
+            if not hasattr(InferenceRule, target):
+                raise ValueError(f"Missing InferenceRule member: {target}")
 
     def _normalize_shorthands(self, text: str) -> str:
         """Replace various logical symbol shorthands with canonical forms"""
@@ -427,8 +434,10 @@ class FOLParser:
                 "MODUS_PONENS": InferenceRule.MODUS_PONENS,
                 "AND_INTRO": InferenceRule.AND_INTRO,
                 "AND_ELIM": InferenceRule.AND_ELIM,
+                "UNIVERSAL_INTRO": InferenceRule.UNIVERSAL_INTRO,
                 "UNIVERSAL_ELIM": InferenceRule.UNIVERSAL_ELIM,
                 "EXISTENTIAL_INTRO": InferenceRule.EXISTENTIAL_INTRO,
+                "EXISTENTIAL_ELIM": InferenceRule.EXISTENTIAL_ELIM,
                 "CONDITIONAL_INTRO": InferenceRule.CONDITIONAL_INTRO,
                 "CONTRADICTION_INTRO": InferenceRule.CONTRADICTION_INTRO,
                 "CONTRADICTION_ELIM": InferenceRule.CONTRADICTION_ELIM,
