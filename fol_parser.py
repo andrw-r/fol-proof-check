@@ -76,6 +76,15 @@ class FOLParser:
         '~E': 'NEGATION_ELIM',
         '-E': 'NEGATION_ELIM',
         '−E': 'NEGATION_ELIM',
+
+        # Double Negation Rules
+        '~~': 'DOUBLE_NEGATION_ELIM',
+        '~~E': 'DOUBLE_NEGATION_ELIM',
+        '¬¬E': 'DOUBLE_NEGATION_ELIM',
+        '¬¬': 'DOUBLE_NEGATION_ELIM',
+        'DNE': 'DOUBLE_NEGATION_ELIM',
+        '~E2': 'DOUBLE_NEGATION_ELIM',
+        '¬E2': 'DOUBLE_NEGATION_ELIM',
         
         # Contradiction Rules
         '⊥I': 'CONTRADICTION_INTRO',
