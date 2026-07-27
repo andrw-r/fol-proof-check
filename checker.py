@@ -149,37 +149,26 @@ def verify_line(proof: Proof, line_index: int) -> None:
             if substituted != premises[0]:
                 raise VerificationError(f"Substituted formula {substituted} doesn't match premise")
 
+def is_accessible(referenced_line: int, current_line: int, subproof_ranges: List[Tuple[int, int]]) -> bool:
+    """Check if referenced_line is accessible from current_line given closed subproofs"""
+    # Check if referenced_line is inside any closed subproof
+    for start, end in subproof_ranges:
+        if start <= referenced_line < end:
+            # Referenced line is in subproof, check if current line is in same subproof
+            if not (start <= current_line < end):
+                return False
+    return True
+
 def verify_proof(proof: Proof) -> Tuple[bool, List[str]]:
     """Verify entire proof with subproof scope tracking"""
     errors = []
     # Map: line_number -> line index in proof.lines
     line_num_to_index = {line.line_number: i for i, line in enumerate(proof.lines)}
     
-    # Track accessible lines and subproof scopes
-    accessible_lines: Set[int] = set()
-    subproof_stack = deque()  # (start_line, end_line)
+    # Store all closed subproof ranges: (start_line, end_line)
+    subproof_ranges = []
     
     for i, line in enumerate(proof.lines):
-        # Track accessible lines
-        accessible_lines.add(line.line_number)
-        
-        # Check if line starts a subproof
-        if line.rule in {InferenceRule.CONDITIONAL_INTRO, 
-                         InferenceRule.NEGATION_INTRO,
-                         InferenceRule.DISJUNCTION_ELIM}:
-            subproof_stack.append(line.line_number)
-            
-        # Check if line ends a subproof
-        if line.rule in {InferenceRule.CONDITIONAL_INTRO, 
-                         InferenceRule.NEGATION_ELIM,
-                         InferenceRule.DISJUNCTION_ELIM}:
-            if subproof_stack:
-                start_line = subproof_stack.pop()
-                # Discharge all lines between start and current
-                for j in range(start_line + 1, line.line_number):
-                    if j in accessible_lines:
-                        accessible_lines.remove(j)
-        
         # Check premises accessibility
         for prem_num in line.premises:
             if prem_num not in line_num_to_index:
@@ -189,16 +178,33 @@ def verify_proof(proof: Proof) -> Tuple[bool, List[str]]:
             prem_index = line_num_to_index[prem_num]
             prem_line = proof.lines[prem_index]
             
-            # Check if premise is in a closed subproof
-            if prem_num not in accessible_lines:
-                errors.append(f"Line {line.line_number}: Premise {prem_num} is closed/out of scope")
-                continue
-                
             # Check if premise appears after current line
             if prem_line.line_number > line.line_number:
                 errors.append(f"Line {line.line_number}: Premise {prem_num} appears after current line")
+                continue
+                
+            # Check if premise is in any closed subproof
+            if not is_accessible(prem_line.line_number, line.line_number, subproof_ranges):
+                errors.append(f"Line {line.line_number}: Premise {prem_num} is inside a closed subproof and cannot be referenced")
         
-        # Original line verification
+        # If line closes a subproof, record its range
+        if line.rule in {InferenceRule.CONDITIONAL_INTRO, 
+                         InferenceRule.NEGATION_ELIM,
+                         InferenceRule.DISJUNCTION_ELIM}:
+            # Find the most recent open subproof start
+            subproof_start = None
+            for j in range(i-1, -1, -1):
+                if proof.lines[j].rule in {InferenceRule.CONDITIONAL_INTRO, 
+                                          InferenceRule.NEGATION_INTRO,
+                                          InferenceRule.DISJUNCTION_ELIM}:
+                    subproof_start = proof.lines[j].line_number
+                    break
+                    
+            if subproof_start is not None:
+                # Record subproof range (start inclusive, current exclusive)
+                subproof_ranges.append((subproof_start, line.line_number))
+    
+        # Verify line derivation
         try:
             verify_line(proof, i)
         except VerificationError as e:
