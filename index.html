@@ -341,6 +341,43 @@
                 resultDiv.innerHTML = "❌ Client Error: " + error.message;
             }
         });
+
+        // Add Tab keyboard shortcut for fluent proof creation
+        proofBuilder.addEventListener('keydown', function(e) {
+            if (e.key === 'Tab' && !e.shiftKey) {
+                const target = e.composedPath()[0];
+                const isRefInput = target.classList.contains('refs-input');
+                const row = target.closest('.proof-row-container');
+                
+                if (isRefInput && row) {
+                    const rowIndex = parseInt(row.querySelector('.proof-row').dataset.index);
+                    const isLastRow = rowIndex === proofState.length - 1;
+                    
+                    if (isLastRow) {
+                        e.preventDefault();
+                        
+                        // Create new line at same depth
+                        const newLine = {
+                            formula: '',
+                            rule: 'PREMISE',
+                            refs: '',
+                            depth: currentDepth
+                        };
+                        proofState.push(newLine);
+                        renderProof();
+                        
+                        // Focus formula input in new row
+                        setTimeout(() => {
+                            const newRowIndex = proofState.length - 1;
+                            const newFormulaInput = document.getElementById(`formula-${newRowIndex}`);
+                            if (newFormulaInput) {
+                                newFormulaInput.focus();
+                            }
+                        }, 50);
+                    }
+                }
+            }
+        });
         
         // Formula normalization helper
         function normalizeFormula(str) {
