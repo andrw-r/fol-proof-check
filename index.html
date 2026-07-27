@@ -291,11 +291,7 @@
                     );
                     const rule = ruleInput ? ruleInput.value.trim() : (line.rule || 'PREMISE');
                     const refsRaw = refsInput ? refsInput.value.trim() : (line.refs || '');
-                    
-                    // Safely convert refs
-                    const refs = refsRaw 
-                        ? refsRaw.split(',').map(s => parseInt(s.trim(), 10)).filter(n => !isNaN(n))
-                        : [];
+                    const refs = refsRaw ? refsRaw.trim() : '';
                     
                     return {
                         line_num: idx + 1,
@@ -313,7 +309,7 @@
                     method: 'POST',
                     headers: {'Content-Type': 'application/json'},
                     body: JSON.stringify({ proof_text: payload.map(l => 
-                        `${l.line_num}. ${l.formula} | ${l.rule}${l.refs.length ? ' ' + l.refs.join(', ') : ''}`
+                        `${l.line_num}. ${l.formula} | ${l.rule}${l.refs ? ' ' + l.refs : ''}`
                     ).join('\n')})
                 });
                 

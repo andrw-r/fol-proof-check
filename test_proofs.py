@@ -1,6 +1,7 @@
 from ast_nodes import *
 from checker import verify_proof
 from substitution import substitute_formula  # Added import for substitution
+from fol_parser import FOLParser
 
 # Helper functions for creating AST nodes
 def var(name: str) -> Variable:
@@ -169,3 +170,25 @@ def test_variable_capture_error():
     assert not valid
     assert len(errors) > 0
     assert "captured" in errors[0]
+
+def test_negation_intro_subproof_range():
+    """Test 9-line law of excluded middle proof with subproof range references (2-4, 1-7)"""
+    proof_text = """1. ¬(P ∨ ¬P) | Premise
+2. P | Premise
+3. P ∨ ¬P | ∨I 2
+4. ⊥ | ¬E 1, 3
+5. ¬P | ¬I 2-4
+6. P ∨ ¬P | ∨I 5
+7. ⊥ | ¬E 1, 6
+8. ¬¬(P ∨ ¬P) | ¬I 1-7
+9. P ∨ ¬P | ~~E 8"""
+    parser = FOLParser()
+    proof = parser.parse_proof(proof_text)
+    
+    # Assert parsed range tuples on lines 5 and 8
+    assert proof.lines[4].premises == [(2, 4)]
+    assert proof.lines[7].premises == [(1, 7)]
+    
+    valid, errors = verify_proof(proof)
+    assert valid, f"Expected valid proof, got errors: {errors}"
+    assert not errors
