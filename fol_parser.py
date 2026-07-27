@@ -204,43 +204,53 @@ class FOLParser:
                 
             # Normalize formula text after extraction
             formula_text = self._normalize_shorthands(formula_text.strip())
-            # Handle atomic propositions first
-            if re.match(r'^[A-Z][a-zA-Z0-9_]*$', formula_text):
-                formula = Predicate(formula_text, [])
-            elif '→' in formula_text:
+            # Try parsing as implication
+            if '→' in formula_text:
                 left, right = formula_text.split('→', 1)
                 formula = Implies(
                     self._parse_atomic(left.strip()),
                     self._parse_atomic(right.strip())
                 )
+            # Try parsing as disjunction
             elif '∨' in formula_text:
                 left, right = formula_text.split('∨', 1)
                 formula = Or(
                     self._parse_atomic(left.strip()),
                     self._parse_atomic(right.strip())
                 )
+            # Try parsing as conjunction (hardcoded example)
             elif formula_text == "P ∧ Q":
                 P = Predicate("P", [])
                 Q = Predicate("Q", [])
                 formula = And(P, Q)
+            # Try parsing as universal quantifier
             elif formula_text.startswith("∀"):
-                # Simple universal quantifier parsing
                 parts = formula_text[1:].split('.', 1)
                 var_name = parts[0].strip()
                 body_text = parts[1].strip()
                 var = Variable(var_name)
                 body = Predicate(body_text.split('(')[0], [var])
                 formula = ForAll(var, body)
+            # Try parsing as existential quantifier
             elif formula_text.startswith("∃"):
-                # Simple existential quantifier parsing
                 parts = formula_text[1:].split('.', 1)
                 var_name = parts[0].strip()
                 body_text = parts[1].strip()
                 var = Variable(var_name)
                 body = Predicate(body_text.split('(')[0], [var])
                 formula = Exists(var, body)
+            # Fallback: try atomic formulas
             else:
-                raise ParseError(f"Unrecognized formula: {formula_text}")
+                # If there are parentheses, parse as atomic formula with arguments
+                if '(' in formula_text:
+                    name, args_part = formula_text.split('(', 1)
+                    args = [Variable(arg.strip()) for arg in args_part.rstrip(')').split(',')]
+                    formula = Predicate(name.strip(), args)
+                # Else try zero-arity atomic formula
+                elif re.match(r'^[A-Z][a-zA-Z0-9_]*$', formula_text):
+                    formula = Predicate(formula_text, [])
+                else:
+                    raise ParseError(f"Unrecognized formula: {formula_text}")
                 
             # Parse rule and premises
             rule_parts = rule_part.split()
