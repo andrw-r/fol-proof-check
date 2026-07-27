@@ -487,9 +487,16 @@ def verify_line(proof: Proof, line_index: int, scope_manager: ScopeManager, line
         if not isinstance(exists_formula, Exists):
             raise VerificationError(f"Line {line_num}: ∃E first premise must be an existential quantifier")
         # Remaining references must be a subproof that assumes the formula with a fresh variable
-        if len(line.premises[1:]) != 1 or not isinstance(line.premises[1], tuple):
+        if len(line.premises[1:]) != 1:
             raise VerificationError(f"Line {line_num}: ∃E requires exactly one subproof after the existential")
-        start, end = line.premises[1]
+            
+        ref = line.premises[1]
+        if isinstance(ref, (tuple, list)) and len(ref) == 2:
+            start, end = ref
+        elif hasattr(ref, 'start') and hasattr(ref, 'end'):
+            start, end = ref.start, ref.end
+        else:
+            raise VerificationError(f"Line {line_num}: ∃E subproof reference must be a range, got {type(ref)}: {ref}")
         assumption = lines_by_number[start].formula
         # The assumption should be the body of the existential with the variable replaced by a fresh constant
         # For simplicity, we check that the existential variable is not free in the conclusion
