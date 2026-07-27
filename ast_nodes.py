@@ -33,6 +33,11 @@ class Predicate:
     name: str
     args: List[Term]
 
+    def __eq__(self, other) -> bool:
+        return (isinstance(other, Predicate) and 
+                self.name == other.name and 
+                self.args == other.args)
+
     def __str__(self) -> str:
         args_str = ", ".join(str(arg) for arg in self.args)
         return f"{self.name}({args_str})"
@@ -40,6 +45,9 @@ class Predicate:
 @dataclass(frozen=True)
 class Not:
     formula: Formula
+
+    def __eq__(self, other) -> bool:
+        return isinstance(other, Not) and self.formula == other.formula
 
     def __str__(self) -> str:
         return f"¬{self.formula}"
@@ -49,6 +57,11 @@ class And:
     left: Formula
     right: Formula
 
+    def __eq__(self, other) -> bool:
+        return (isinstance(other, And) and 
+                self.left == other.left and 
+                self.right == other.right)
+
     def __str__(self) -> str:
         return f"({self.left} ∧ {self.right})"
 
@@ -56,6 +69,11 @@ class And:
 class Or:
     left: Formula
     right: Formula
+
+    def __eq__(self, other) -> bool:
+        return (isinstance(other, Or) and 
+                self.left == other.left and 
+                self.right == other.right)
 
     def __str__(self) -> str:
         return f"({self.left} ∨ {self.right})"
@@ -65,6 +83,11 @@ class Implies:
     left: Formula
     right: Formula
 
+    def __eq__(self, other) -> bool:
+        return (isinstance(other, Implies) and 
+                self.left == other.left and 
+                self.right == other.right)
+
     def __str__(self) -> str:
         return f"({self.left} → {self.right})"
 
@@ -73,6 +96,11 @@ class ForAll:
     variable: Variable
     formula: Formula
 
+    def __eq__(self, other) -> bool:
+        return (isinstance(other, ForAll) and 
+                self.variable == other.variable and 
+                self.formula == other.formula)
+
     def __str__(self) -> str:
         return f"∀{self.variable}. {self.formula}"
 
@@ -80,6 +108,11 @@ class ForAll:
 class Exists:
     variable: Variable
     formula: Formula
+
+    def __eq__(self, other) -> bool:
+        return (isinstance(other, Exists) and 
+                self.variable == other.variable and 
+                self.formula == other.formula)
 
     def __str__(self) -> str:
         return f"∃{self.variable}. {self.formula}"

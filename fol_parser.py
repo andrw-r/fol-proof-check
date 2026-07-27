@@ -140,6 +140,104 @@ class FOLParser:
         # TODO: Implement proof line parsing
         pass
 
+    def _parse_formula(self, text: str) -> Formula:
+        """Parse a formula recursively with parentheses handling"""
+        # Remove outer parentheses
+        while text.startswith('(') and text.endswith(')'):
+            text = text[1:-1].strip()
+        
+        # Parse quantifiers
+        if text.startswith("∀"):
+            parts = text[1:].split('.', 1)
+            if len(parts) < 2:
+                raise ParseError(f"Missing dot in universal quantifier: {text}")
+            var_name = parts[0].strip()
+            body_text = parts[1].strip()
+            var = Variable(var_name)
+            body = self._parse_formula(body_text)
+            return ForAll(var, body)
+            
+        if text.startswith("∃"):
+            parts = text[1:].split('.', 1)
+            if len(parts) < 2:
+                raise ParseError(f"Missing dot in existential quantifier: {text}")
+            var_name = parts[0].strip()
+            body_text = parts[1].strip()
+            var = Variable(var_name)
+            body = self._parse_formula(body_text)
+            return Exists(var, body)
+            
+        # Parse implications (lowest precedence)
+        if '→' in text:
+            bracket_count = 0
+            split_points = []
+            for i, char in enumerate(text):
+                if char == '(': bracket_count += 1
+                elif char == ')': bracket_count -= 1
+                elif char == '→' and bracket_count == 0:
+                    split_points.append(i)
+            
+            if split_points:
+                # Take last split point for right-associativity
+                split_index = split_points[-1]
+                left_part = text[:split_index].strip()
+                right_part = text[split_index+1:].strip()
+                left_formula = self._parse_formula(left_part)
+                right_formula = self._parse_formula(right_part)
+                return Implies(left_formula, right_formula)
+                
+        # Parse disjunctions
+        if '∨' in text:
+            bracket_count = 0
+            split_points = []
+            for i, char in enumerate(text):
+                if char == '(': bracket_count += 1
+                elif char == ')': bracket_count -= 1
+                elif char == '∨' and bracket_count == 0:
+                    split_points.append(i)
+            
+            if split_points:
+                # Take first split point for left-associativity
+                split_index = split_points[0]
+                left_part = text[:split_index].strip()
+                right_part = text[split_index+1:].strip()
+                left_formula = self._parse_formula(left_part)
+                right_formula = self._parse_formula(right_part)
+                return Or(left_formula, right_formula)
+                
+        # Parse conjunctions
+        if '∧' in text:
+            bracket_count = 0
+            split_points = []
+            for i, char in enumerate(text):
+                if char == '(': bracket_count += 1
+                elif char == ')': bracket_count -= 1
+                elif char == '∧' and bracket_count == 0:
+                    split_points.append(i)
+            
+            if split_points:
+                # Take first split point for left-associativity
+                split_index = split_points[0]
+                left_part = text[:split_index].strip()
+                right_part = text[split_index+1:].strip()
+                left_formula = self._parse_formula(left_part)
+                right_formula = self._parse_formula(right_part)
+                return And(left_formula, right_formula)
+                
+        # Parse negations
+        if text.startswith('¬'):
+            inner = text[1:].strip()
+            inner_formula = self._parse_formula(inner)
+            return Not(inner_formula)
+            
+        # Fallback to atomic formula
+        if '(' in text:
+            name, args_part = text.split('(', 1)
+            args = [Variable(arg.strip()) for arg in args_part.rstrip(')').split(',')]
+            return Predicate(name.strip(), args)
+        else:
+            return Predicate(text.strip(), [])
+
     def _parse_atomic(self, text: str) -> Predicate:
         """Parse atomic formulas and propositional constants"""
         if '(' in text:
@@ -223,53 +321,12 @@ class FOLParser:
                 
             # Normalize formula text after extraction
             formula_text = self._normalize_shorthands(formula_text.strip())
-            # Try parsing as implication
-            if '→' in formula_text:
-                left, right = formula_text.split('→', 1)
-                formula = Implies(
-                    self._parse_atomic(left.strip()),
-                    self._parse_atomic(right.strip())
-                )
-            # Try parsing as disjunction
-            elif '∨' in formula_text:
-                left, right = formula_text.split('∨', 1)
-                formula = Or(
-                    self._parse_atomic(left.strip()),
-                    self._parse_atomic(right.strip())
-                )
-            # Try parsing as conjunction (hardcoded example)
-            elif formula_text == "P ∧ Q":
-                P = Predicate("P", [])
-                Q = Predicate("Q", [])
-                formula = And(P, Q)
-            # Try parsing as universal quantifier
-            elif formula_text.startswith("∀"):
-                parts = formula_text[1:].split('.', 1)
-                var_name = parts[0].strip()
-                body_text = parts[1].strip()
-                var = Variable(var_name)
-                body = Predicate(body_text.split('(')[0], [var])
-                formula = ForAll(var, body)
-            # Try parsing as existential quantifier
-            elif formula_text.startswith("∃"):
-                parts = formula_text[1:].split('.', 1)
-                var_name = parts[0].strip()
-                body_text = parts[1].strip()
-                var = Variable(var_name)
-                body = Predicate(body_text.split('(')[0], [var])
-                formula = Exists(var, body)
-            # Fallback: try atomic formulas
-            else:
-                # If there are parentheses, parse as atomic formula with arguments
-                if '(' in formula_text:
-                    name, args_part = formula_text.split('(', 1)
-                    args = [Variable(arg.strip()) for arg in args_part.rstrip(')').split(',')]
-                    formula = Predicate(name.strip(), args)
-                # Else try zero-arity atomic formula
-                elif re.match(r'^[A-Z][a-zA-Z0-9_]*$', formula_text):
-                    formula = Predicate(formula_text, [])
-                else:
-                    raise ParseError(f"Unrecognized formula: {formula_text}")
+            # Remove outer parentheses
+            while formula_text.startswith('(') and formula_text.endswith(')'):
+                formula_text = formula_text[1:-1].strip()
+        
+            # Parse recursively
+            formula = self._parse_formula(formula_text)
                 
             # Parse rule and premises
             rule_parts = rule_part.split()
