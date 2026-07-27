@@ -118,9 +118,12 @@ def extract_subproof_range(premises) -> Optional[Tuple[int, int]]:
     while isinstance(curr, (list, tuple)) and len(curr) == 1:
         curr = curr[0]
 
-    # Explicit tuple e.g. (2, 4)
-    if isinstance(curr, tuple) and len(curr) == 2 and isinstance(curr[0], int) and isinstance(curr[1], int):
-        return (curr[0], curr[1])
+    # Handle lists/tuples with length >= 2 by taking first and last element
+    if isinstance(curr, (tuple, list)) and len(curr) >= 2:
+        try:
+            return (int(curr[0]), int(curr[-1]))
+        except (ValueError, TypeError):
+            return None
 
     # Range string e.g. "2-4", "1 - 7", "2–4"
     if isinstance(curr, str):
@@ -472,7 +475,7 @@ def verify_line(proof: Proof, line_index: int, scope_manager: ScopeManager, line
         if line.formula.left.left != ass1 or line.formula.left.right != conc1:
             raise VerificationError(f"Line {line_num}: First subproof must prove A→B")
         # Verify second subproof: B -> A
-        start2, end2 = line.premises[1]
+        start2, end2 = line.premises[2] if len(line.premises) > 2 else line.premises[1]
         ass2 = lines_by_number[start2].formula
         conc2 = lines_by_number[end2].formula
         if line.formula.right.left != ass2 or line.formula.right.right != conc2:
