@@ -345,35 +345,51 @@
         // Add Tab keyboard shortcut for fluent proof creation
         proofBuilder.addEventListener('keydown', function(e) {
             if (e.key === 'Tab' && !e.shiftKey) {
-                const target = e.composedPath()[0];
-                const isRefInput = target.classList.contains('refs-input');
-                const row = target.closest('.proof-row-container');
+                const path = e.composedPath();
+                const target = path[0];
                 
-                if (isRefInput && row) {
-                    const rowIndex = parseInt(row.querySelector('.proof-row').dataset.index);
-                    const isLastRow = rowIndex === proofState.length - 1;
+                // Find the host wired-input element if target is inside shadow DOM
+                let hostElement = target;
+                while (hostElement && hostElement !== document && !hostElement.classList?.contains('refs-input')) {
+                    hostElement = hostElement.host || hostElement.parentNode;
+                }
+                
+                if (hostElement && hostElement.classList.contains('refs-input')) {
+                    const row = hostElement.closest('.proof-row-container');
                     
-                    if (isLastRow) {
-                        e.preventDefault();
+                    if (row) {
+                        const rowIndex = parseInt(row.querySelector('.proof-row').dataset.index);
+                        const isLastRow = rowIndex === proofState.length - 1;
                         
-                        // Create new line at same depth
-                        const newLine = {
-                            formula: '',
-                            rule: 'PREMISE',
-                            refs: '',
-                            depth: currentDepth
-                        };
-                        proofState.push(newLine);
-                        renderProof();
-                        
-                        // Focus formula input in new row
-                        setTimeout(() => {
-                            const newRowIndex = proofState.length - 1;
-                            const newFormulaInput = document.getElementById(`formula-${newRowIndex}`);
-                            if (newFormulaInput) {
-                                newFormulaInput.focus();
-                            }
-                        }, 50);
+                        if (isLastRow) {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            
+                            // Create new line at same depth
+                            const newLine = {
+                                formula: '',
+                                rule: 'PREMISE',
+                                refs: '',
+                                depth: currentDepth
+                            };
+                            proofState.push(newLine);
+                            renderProof();
+                            
+                            // Focus formula input in new row
+                            requestAnimationFrame(() => {
+                                const newRowIndex = proofState.length - 1;
+                                const newFormulaInput = document.getElementById(`formula-${newRowIndex}`);
+                                if (newFormulaInput) {
+                                    // Find inner input in Shadow DOM
+                                    const innerInput = newFormulaInput.shadowRoot?.querySelector('input');
+                                    if (innerInput) {
+                                        innerInput.focus();
+                                    } else {
+                                        newFormulaInput.focus();
+                                    }
+                                }
+                            });
+                        }
                     }
                 }
             }
