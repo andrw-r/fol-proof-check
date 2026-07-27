@@ -176,18 +176,13 @@ def verify_line(proof: Proof, line_index: int, scope_manager: ScopeManager, line
     # Implication Introduction
     if line.rule == InferenceRule.CONDITIONAL_INTRO:
         if len(line.premises) != 1:
-            raise VerificationError(f"Line {line_num}: →I requires exactly one reference (a subproof range)")
+            raise VerificationError(f"Line {line_num}: →I requires exactly one subproof range reference")
         
         ref = line.premises[0]
-        # Handle different range formats
-        if isinstance(ref, tuple) and len(ref) == 2:
-            start, end = ref
-        elif isinstance(ref, list) and len(ref) == 2:
-            start, end = ref
-        elif hasattr(ref, 'start') and hasattr(ref, 'end'):
-            start, end = ref.start, ref.end
-        else:
+        if not (isinstance(ref, (tuple, list)) and len(ref) == 2):
             raise VerificationError(f"Line {line_num}: →I reference must be a subproof range, got {type(ref)}: {ref}")
+        
+        start, end = ref
         
         # Verify start line is a premise
         if lines_by_number[start].rule != InferenceRule.PREMISE:
@@ -292,18 +287,13 @@ def verify_line(proof: Proof, line_index: int, scope_manager: ScopeManager, line
     # Negation Introduction
     elif line.rule == InferenceRule.NEGATION_INTRO:
         if len(line.premises) != 1:
-            raise VerificationError(f"Line {line_num}: ¬I requires exactly one reference (a subproof range)")
+            raise VerificationError(f"Line {line_num}: ¬I requires exactly one subproof range reference")
         
         ref = line.premises[0]
-        # Handle different range formats
-        if isinstance(ref, tuple) and len(ref) == 2:
-            start, end = ref
-        elif isinstance(ref, list) and len(ref) == 2:
-            start, end = ref
-        elif hasattr(ref, 'start') and hasattr(ref, 'end'):
-            start, end = ref.start, ref.end
-        else:
+        if not (isinstance(ref, (tuple, list)) and len(ref) == 2):
             raise VerificationError(f"Line {line_num}: ¬I reference must be a subproof range, got {type(ref)}: {ref}")
+        
+        start, end = ref
         
         # Verify start line is a premise
         if lines_by_number[start].rule != InferenceRule.PREMISE:
@@ -380,10 +370,14 @@ def verify_line(proof: Proof, line_index: int, scope_manager: ScopeManager, line
         disj = mapping[disj_line]
         if not isinstance(disj, Or):
             raise VerificationError(f"Line {line_num}: ∨E first premise must be a disjunction")
-        # Remaining references must be subproof ranges, one for each disjunct
-        subproof_refs = [r for r in line.premises[1:] if isinstance(r, tuple)]
-        if len(subproof_refs) != 2:
-            raise VerificationError(f"Line {line_num}: ∨E requires exactly two subproof ranges after the disjunction")
+        # Remaining references must be a subproof that assumes the formula with a fresh variable
+        if len(line.premises[1:]) != 1:
+            raise VerificationError(f"Line {line_num}: ∨E requires exactly one subproof after the disjunction")
+            
+        ref = line.premises[1]
+        if not (isinstance(ref, (tuple, list)) and len(ref) == 2):
+            raise VerificationError(f"Line {line_num}: ∨E subproof reference must be a range, got {type(ref)}: {ref}")
+        start, end = ref
         # Verify first subproof assumes left disjunct and concludes line.formula
         start1, end1 = subproof_refs[0]
         ass1 = lines_by_number[start1].formula
@@ -410,7 +404,7 @@ def verify_line(proof: Proof, line_index: int, scope_manager: ScopeManager, line
 
     # Biconditional Introduction
     elif line.rule == InferenceRule.BICONDITIONAL_INTRO:
-        if not (len(line.premises) == 2 and all(isinstance(r, tuple) for r in line.premises)):
+        if not (len(line.premises) == 2 and all(isinstance(r, (tuple, list)) and len(r) == 2 for r in line.premises)):
             raise VerificationError(f"Line {line_num}: ↔I requires two subproof ranges")
         if not isinstance(line.formula, And) or not isinstance(line.formula.left, Implies) or not isinstance(line.formula.right, Implies):
             raise VerificationError(f"Line {line_num}: ↔I conclusion must be (A→B) ∧ (B→A)")

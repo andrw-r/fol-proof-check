@@ -466,10 +466,15 @@ class FOLParser:
             
             if rule != InferenceRule.PREMISE and len(rule_parts) > 1:
                 try:
-                    premises = [
-                        self.parse_reference(num.strip())
-                        for num in rule_parts[1:]
-                    ]
+                    # Parse references without splitting ranges
+                    ref_str = ' '.join(rule_parts[1:])
+                    # Handle comma-separated references
+                    refs = []
+                    for part in ref_str.split(','):
+                        part = part.strip()
+                        if part:
+                            refs.append(self.parse_reference(part))
+                    premises = refs
                 except ParseError as e:
                     raise ParseError(f"Invalid premise reference: {str(e)}")
             
