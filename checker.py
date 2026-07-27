@@ -1,6 +1,7 @@
 from ast_nodes import *
 from substitution import substitute_formula, VariableCaptureError
-from typing import List, Tuple, Dict, Optional
+from typing import List, Tuple, Dict, Optional, Set
+from collections import deque
 
 class VerificationError(Exception):
     """Exception raised during proof verification with detailed message"""
@@ -149,12 +150,58 @@ def verify_line(proof: Proof, line_index: int) -> None:
                 raise VerificationError(f"Substituted formula {substituted} doesn't match premise")
 
 def verify_proof(proof: Proof) -> Tuple[bool, List[str]]:
-    """Verify entire proof, returning status and error messages"""
+    """Verify entire proof with subproof scope tracking"""
     errors = []
-    for i in range(len(proof.lines)):
+    # Map: line_number -> line index in proof.lines
+    line_num_to_index = {line.line_number: i for i, line in enumerate(proof.lines)}
+    
+    # Track accessible lines and subproof scopes
+    accessible_lines: Set[int] = set()
+    subproof_stack = deque()  # (start_line, end_line)
+    
+    for i, line in enumerate(proof.lines):
+        # Track accessible lines
+        accessible_lines.add(line.line_number)
+        
+        # Check if line starts a subproof
+        if line.rule in {InferenceRule.CONDITIONAL_INTRO, 
+                         InferenceRule.NEGATION_INTRO,
+                         InferenceRule.DISJUNCTION_ELIM}:
+            subproof_stack.append(line.line_number)
+            
+        # Check if line ends a subproof
+        if line.rule in {InferenceRule.CONDITIONAL_INTRO, 
+                         InferenceRule.NEGATION_ELIM,
+                         InferenceRule.DISJUNCTION_ELIM}:
+            if subproof_stack:
+                start_line = subproof_stack.pop()
+                # Discharge all lines between start and current
+                for j in range(start_line + 1, line.line_number):
+                    if j in accessible_lines:
+                        accessible_lines.remove(j)
+        
+        # Check premises accessibility
+        for prem_num in line.premises:
+            if prem_num not in line_num_to_index:
+                errors.append(f"Line {line.line_number}: Premise {prem_num} doesn't exist")
+                continue
+                
+            prem_index = line_num_to_index[prem_num]
+            prem_line = proof.lines[prem_index]
+            
+            # Check if premise is in a closed subproof
+            if prem_num not in accessible_lines:
+                errors.append(f"Line {line.line_number}: Premise {prem_num} is closed/out of scope")
+                continue
+                
+            # Check if premise appears after current line
+            if prem_line.line_number > line.line_number:
+                errors.append(f"Line {line.line_number}: Premise {prem_num} appears after current line")
+        
+        # Original line verification
         try:
             verify_line(proof, i)
         except VerificationError as e:
-            line_num = proof.lines[i].line_number
-            errors.append(f"Line {line_num}: {str(e)}")
+            errors.append(f"Line {line.line_number}: {str(e)}")
+    
     return (len(errors) == 0, errors)
