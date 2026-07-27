@@ -113,34 +113,25 @@ def verify_line(proof: Proof, line_index: int, scope_manager: ScopeManager, line
     line = proof.lines[line_index]
     line_num = line.line_number
     
-    # Normalize raw line.premises into structured references (ints or (start, end) tuples)
-    raw_premises = line.premises
-    if isinstance(raw_premises, (str, int, tuple)):
-        raw_premises = [raw_premises]
-    elif not isinstance(raw_premises, list):
-        raw_premises = list(raw_premises)
-
     normalized_premises = []
-    for item in raw_premises:
-        if isinstance(item, int):
-            normalized_premises.append(item)
-        elif isinstance(item, (tuple, list)):
-            if len(item) == 2 and isinstance(item[0], int) and isinstance(item[1], int):
-                normalized_premises.append((int(item[0]), int(item[1])))
-            elif len(item) == 1 and isinstance(item[0], str):
-                normalized_premises.append(FOLParser.parse_reference(item[0]))
+    for p in line.premises:
+        if isinstance(p, str):
+            normalized_premises.append(FOLParser.parse_reference(p))
+        elif isinstance(p, (tuple, list)):
+            if len(p) == 2 and isinstance(p[0], int) and isinstance(p[1], int):
+                normalized_premises.append((p[0], p[1]))
             else:
-                for subitem in item:
-                    if isinstance(subitem, int):
-                        normalized_premises.append(subitem)
-                    elif isinstance(subitem, str):
-                        normalized_premises.append(FOLParser.parse_reference(subitem))
-        elif isinstance(item, str):
-            ref_tokens = re.findall(r'\d+\s*(?:[\-–—]|\.\.)\s*\d+|\d+', item)
-            for token in ref_tokens:
-                normalized_premises.append(FOLParser.parse_reference(token))
+                for sub in p:
+                    if isinstance(sub, str):
+                        normalized_premises.append(FOLParser.parse_reference(sub))
+                    elif isinstance(sub, int):
+                        normalized_premises.append(sub)
+        elif isinstance(p, int):
+            normalized_premises.append(p)
+        else:
+            normalized_premises.append(p)
 
-    # Convert flat two-integer lists [start, end] into subproof range tuples [(start, end)] for subproof rules
+    # Convert flat 2-integer references [start, end] into range tuples [(start, end)] for subproof rules
     if line.rule in (InferenceRule.CONDITIONAL_INTRO, InferenceRule.NEGATION_INTRO):
         if len(normalized_premises) == 2 and isinstance(normalized_premises[0], int) and isinstance(normalized_premises[1], int):
             normalized_premises = [(normalized_premises[0], normalized_premises[1])]
@@ -209,7 +200,7 @@ def verify_line(proof: Proof, line_index: int, scope_manager: ScopeManager, line
     # Implication Introduction
     if line.rule == InferenceRule.CONDITIONAL_INTRO:
         if len(line.premises) == 1 and isinstance(line.premises[0], (tuple, list)) and len(line.premises[0]) == 2:
-            start, end = line.premises[0]
+            start, end = line.premises[0][0], line.premises[0][1]
         elif len(line.premises) == 2 and isinstance(line.premises[0], int) and isinstance(line.premises[1], int):
             start, end = line.premises[0], line.premises[1]
         else:
@@ -318,7 +309,7 @@ def verify_line(proof: Proof, line_index: int, scope_manager: ScopeManager, line
     # Negation Introduction
     elif line.rule == InferenceRule.NEGATION_INTRO:
         if len(line.premises) == 1 and isinstance(line.premises[0], (tuple, list)) and len(line.premises[0]) == 2:
-            start, end = line.premises[0]
+            start, end = line.premises[0][0], line.premises[0][1]
         elif len(line.premises) == 2 and isinstance(line.premises[0], int) and isinstance(line.premises[1], int):
             start, end = line.premises[0], line.premises[1]
         else:
