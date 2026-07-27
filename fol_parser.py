@@ -53,7 +53,7 @@ class FOLParser:
             ('LOGICAL_NOT',   r'¬'),
             ('LOGICAL_AND',   r'∧'),
             ('LOGICAL_OR',    r'∨|v|\|'),  # Expanded to match multiple representations
-            ('LOGICAL_IMPLY', r'→'),
+            ('LOGICAL_IMPLY', r'→'),  # Unified implication token
             ('BICONDITIONAL', r'↔'),
             ('FORALL',        r'∀'),
             ('EXISTS',        r'∃'),
@@ -77,8 +77,8 @@ class FOLParser:
         text = re.sub(r'\b(or)\b', '∨', text, flags=re.IGNORECASE)
         text = re.sub(r'\|', '∨', text)
         
-        # Conditional
-        text = re.sub(r'(=>|⊃|->|>)', '→', text)
+        # Unified implication handling
+        text = re.sub(r'->|=>|\\to|\\rightarrow|⊃', '→', text)
         
         # Biconditional
         text = re.sub(r'(≡|<->|<=>)', '↔', text)
@@ -155,10 +155,13 @@ class FOLParser:
                 
             # Normalize formula text after extraction
             formula_text = self._normalize_shorthands(formula_text.strip())
-            if formula_text == "P -> Q":
-                P = Predicate("P", [])
-                Q = Predicate("Q", [])
-                formula = Implies(P, Q)
+            # Improved implication parsing
+            if '→' in formula_text:
+                left, right = formula_text.split('→', 1)
+                formula = Implies(
+                    Predicate(left.strip(), []),
+                    Predicate(right.strip(), [])
+                )
             elif formula_text == "P":
                 formula = Predicate("P", [])
             elif formula_text == "Q":
