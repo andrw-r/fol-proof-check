@@ -478,6 +478,16 @@ def verify_line(proof: Proof, line_index: int, scope_manager: ScopeManager, line
         if subproof_conclusion != conclusion:
             raise VerificationError(f"Line {line_num}: Subproof conclusion must match the current line")
 
+    # Double Negation Elimination
+    elif line.rule == InferenceRule.DOUBLE_NEGATION_ELIM:
+        if len(premises) != 1:
+            raise VerificationError(f"Line {line_num}: ~~E requires exactly 1 premise")
+        if not isinstance(premises[0], Not) or not isinstance(premises[0].formula, Not):
+            raise VerificationError(f"Line {line_num}: ~~E premise must be a double negation")
+        inner_formula = premises[0].formula.formula
+        if line.formula != inner_formula:
+            raise VerificationError(f"Line {line_num}: ~~E conclusion must be the inner formula of the double negation")
+
     # Default: unknown rule
     else:
         raise VerificationError(f"Line {line_num}: Unknown rule '{line.rule}'")

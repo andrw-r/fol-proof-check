@@ -437,7 +437,8 @@ class FOLParser:
                 "NEGATION_ELIM": InferenceRule.NEGATION_ELIM,
                 "DISJUNCTION_INTRO": InferenceRule.DISJUNCTION_INTRO,
                 "DISJUNCTION_ELIM": InferenceRule.DISJUNCTION_ELIM,
-                "REITERATION": InferenceRule.REITERATION
+                "REITERATION": InferenceRule.REITERATION,
+                "DOUBLE_NEGATION_ELIM": InferenceRule.DOUBLE_NEGATION_ELIM
             }
             
             if rule_name not in rule_map:
