@@ -93,6 +93,7 @@
         wired-button[disabled] {
             opacity: 0.5;
             cursor: not-allowed;
+            pointer-events: none; /* Add this line */
         }
         .delete-btn {
             background: #ff6b6b;
@@ -311,6 +312,10 @@
         });
         
         endSubproofBtn.addEventListener('click', () => {
+            // Guard: if button is disabled, do nothing
+            if (endSubproofBtn.hasAttribute('disabled') || endSubproofBtn.disabled) {
+                return;
+            }
             if (currentDepth > 0) {
                 currentDepth--;
             }
