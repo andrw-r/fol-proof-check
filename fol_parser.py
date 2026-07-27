@@ -381,6 +381,8 @@ class FOLParser:
         try:
             return int(ref_str)
         except ValueError:
+            # Add fallback logging
+            print(f"DEBUG: Failed to parse reference: '{ref_str}'")
             raise ParseError(f"Invalid reference: {ref_str}")
 
     def parse_proof(self, proof_text: str) -> Proof:

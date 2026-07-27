@@ -175,10 +175,19 @@ def verify_line(proof: Proof, line_index: int, scope_manager: ScopeManager, line
 
     # Implication Introduction
     if line.rule == InferenceRule.CONDITIONAL_INTRO:
-        if not (len(line.premises) == 1 and isinstance(line.premises[0], tuple)):
-            raise VerificationError(f"Line {line_num}: →I requires one subproof range")
+        if len(line.premises) != 1:
+            raise VerificationError(f"Line {line_num}: →I requires exactly one reference (a subproof range)")
         
-        start, end = line.premises[0]
+        ref = line.premises[0]
+        # Handle different range formats
+        if isinstance(ref, tuple) and len(ref) == 2:
+            start, end = ref
+        elif isinstance(ref, list) and len(ref) == 2:
+            start, end = ref
+        elif hasattr(ref, 'start') and hasattr(ref, 'end'):
+            start, end = ref.start, ref.end
+        else:
+            raise VerificationError(f"Line {line_num}: →I reference must be a subproof range, got {type(ref)}: {ref}")
         
         # Verify start line is a premise
         if lines_by_number[start].rule != InferenceRule.PREMISE:
@@ -282,10 +291,19 @@ def verify_line(proof: Proof, line_index: int, scope_manager: ScopeManager, line
     
     # Negation Introduction
     elif line.rule == InferenceRule.NEGATION_INTRO:
-        if not (len(line.premises) == 1 and isinstance(line.premises[0], tuple)):
-            raise VerificationError(f"Line {line_num}: ¬I requires one subproof range")
+        if len(line.premises) != 1:
+            raise VerificationError(f"Line {line_num}: ¬I requires exactly one reference (a subproof range)")
         
-        start, end = line.premises[0]
+        ref = line.premises[0]
+        # Handle different range formats
+        if isinstance(ref, tuple) and len(ref) == 2:
+            start, end = ref
+        elif isinstance(ref, list) and len(ref) == 2:
+            start, end = ref
+        elif hasattr(ref, 'start') and hasattr(ref, 'end'):
+            start, end = ref.start, ref.end
+        else:
+            raise VerificationError(f"Line {line_num}: ¬I reference must be a subproof range, got {type(ref)}: {ref}")
         
         # Verify start line is a premise
         if lines_by_number[start].rule != InferenceRule.PREMISE:
