@@ -1,7 +1,7 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
-from typing import Optional, List, Any, Union
+from typing import Optional, List, Any
 from fol_parser import FOLParser, ParseError
 from ast_nodes import Proof, ProofLine, InferenceRule
 from checker import verify_proof
@@ -12,8 +12,8 @@ class ProofLineRequest(BaseModel):
     line_number: int
     formula: str
     rule: str
-    premises: Optional[Union[List[Any], str, int]] = None
-    refs: Optional[Union[List[Any], str, int]] = None
+    premises: Any = None
+    refs: Any = None
 
 class ProofRequest(BaseModel):
     proof_text: Optional[str] = None
@@ -55,41 +55,54 @@ async def verify_proof_endpoint(request: ProofRequest):
             }
             
             for line_req in request.lines:
-                formula_text = parser._normalize_shorthands(line_req.formula.strip())
-                formula = parser._parse_formula(formula_text)
+                try:
+                    formula_text = parser._normalize_shorthands(line_req.formula.strip())
+                    formula = parser._parse_formula(formula_text)
+                except Exception as e:
+                    return JSONResponse(
+                        status_code=200,
+                        content={"valid": False, "errors": [f"Line {line_req.line_number}: Formula error: {str(e)}"]}
+                    )
                 
-                raw_rule = line_req.rule.strip()
+                raw_rule = line_req.rule.strip() if line_req.rule else ""
                 norm_rule = parser.normalize_rule_name(raw_rule)
                 rule_name = parser.RULE_ALIASES.get(norm_rule.upper(), norm_rule.upper())
                 
-                if rule_name not in rule_map:
-                    raise ParseError(f"Unknown rule: {raw_rule}")
-                rule = rule_map[rule_name]
+                if rule_name in rule_map:
+                    rule = rule_map[rule_name]
+                else:
+                    rule = raw_rule
                 
                 raw_refs = line_req.premises if line_req.premises is not None else line_req.refs
                 parsed_premises = []
                 if raw_refs is not None:
-                    if isinstance(raw_refs, str):
-                        parsed_premises = parser.parse_reference_field(raw_refs)
-                    elif isinstance(raw_refs, list):
-                        for ref_item in raw_refs:
-                            if isinstance(ref_item, str):
-                                parsed_premises.extend(parser.parse_reference_field(ref_item))
-                            else:
-                                parsed_premises.append(ref_item)
-                    else:
-                        parsed_premises = [raw_refs]
+                    try:
+                        if isinstance(raw_refs, str):
+                            parsed_premises = parser.parse_reference_field(raw_refs)
+                        elif isinstance(raw_refs, (list, tuple)):
+                            for ref_item in raw_refs:
+                                if isinstance(ref_item, str):
+                                    parsed_premises.extend(parser.parse_reference_field(ref_item))
+                                else:
+                                    parsed_premises.append(ref_item)
+                        else:
+                            parsed_premises = [raw_refs]
+                    except Exception:
+                        parsed_premises = [raw_refs] if not isinstance(raw_refs, list) else list(raw_refs)
                         
                 proof_lines.append(ProofLine(line_req.line_number, formula, rule, parsed_premises))
             
             proof = Proof(proof_lines)
         else:
-            raise ParseError("Request must contain either 'proof_text' or 'lines'")
+            return JSONResponse(
+                status_code=200,
+                content={"valid": False, "errors": ["Request must contain either 'proof_text' or 'lines'"]}
+            )
             
         valid, errors = verify_proof(proof)
         return {"valid": valid, "errors": errors}
     except Exception as e:
         return JSONResponse(
-            status_code=400,
-            content={"success": False, "error": str(e)}
+            status_code=200,
+            content={"valid": False, "errors": [f"Evaluation error: {str(e)}"]}
         )
