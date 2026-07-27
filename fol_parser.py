@@ -361,18 +361,12 @@ class FOLParser:
         """Parse references into integers or range tuples"""
         if not isinstance(ref_str, str):
             return ref_str
-        ref_str = ref_str.strip().rstrip(',')
-        ref_str = re.sub(r'[–—]', '-', ref_str)
-        if '-' in ref_str:
-            parts = [p.strip() for p in ref_str.split('-') if p.strip()]
-            if len(parts) == 2 and parts[0].isdigit() and parts[1].isdigit():
-                return (int(parts[0]), int(parts[1]))
-        if '..' in ref_str:
-            parts = [p.strip() for p in ref_str.split('..') if p.strip()]
-            if len(parts) == 2 and parts[0].isdigit() and parts[1].isdigit():
-                return (int(parts[0]), int(parts[1]))
+        clean_str = ref_str.strip().rstrip(',')
+        range_match = re.match(r"^(\d+)\s*(?:[\-\u2010-\u2015\u2212]|\.\.)\s*(\d+)$", clean_str)
+        if range_match:
+            return (int(range_match.group(1)), int(range_match.group(2)))
         try:
-            return int(ref_str)
+            return int(clean_str)
         except ValueError:
             raise ParseError(f"Invalid reference: {ref_str}")
 
@@ -380,7 +374,7 @@ class FOLParser:
         """Parse a reference string into discrete line numbers or range tuples"""
         if not ref_str or not ref_str.strip():
             return []
-        ref_tokens = re.findall(r'\d+\s*(?:[\-–—]|\.\.)\s*\d+|\d+', ref_str)
+        ref_tokens = re.findall(r'\d+\s*(?:[\-\u2010-\u2015\u2212]|\.\.)\s*\d+|\d+', ref_str)
         return [self.parse_reference(token) for token in ref_tokens]
 
     def parse_proof(self, proof_text: str) -> Proof:

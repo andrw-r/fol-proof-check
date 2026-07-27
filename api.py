@@ -89,6 +89,8 @@ async def verify_proof_endpoint(request: ProofRequest):
                             for ref_item in raw_refs:
                                 if isinstance(ref_item, str):
                                     parsed_premises.extend(parser.parse_reference_field(ref_item))
+                                elif isinstance(ref_item, tuple) and len(ref_item) == 2:
+                                    parsed_premises.append(ref_item)
                                 else:
                                     parsed_premises.append(ref_item)
                         else:

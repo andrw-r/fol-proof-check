@@ -116,26 +116,28 @@ def extract_subproof_range(premises) -> Optional[Tuple[int, int]]:
         if premises is None:
             return None
 
+        if isinstance(premises, tuple) and len(premises) == 2 and isinstance(premises[0], int) and isinstance(premises[1], int):
+            return premises
+
         curr = premises
         # Unwrap single-element enclosing collections e.g. [(2, 4)], ["2-4"]
         while isinstance(curr, (list, tuple)) and len(curr) == 1:
             curr = curr[0]
 
-        # Handle lists/tuples with length >= 2 by taking first and last element
+        if isinstance(curr, tuple) and len(curr) == 2 and isinstance(curr[0], int) and isinstance(curr[1], int):
+            return curr
+
         if isinstance(curr, (tuple, list)) and len(curr) >= 2:
             try:
                 return (int(curr[0]), int(curr[-1]))
             except (ValueError, TypeError):
                 return None
 
-        # Range string e.g. "2-4", "1 - 7", "2–4"
         if isinstance(curr, str):
-            cleaned = re.sub(r'[–—]', '-', curr.strip())
-            if '-' in cleaned:
-                parts = [p.strip() for p in cleaned.split('-') if p.strip()]
-                if len(parts) == 2 and parts[0].isdigit() and parts[1].isdigit():
-                    return (int(parts[0]), int(parts[1]))
-            return None
+            cleaned = curr.strip()
+            match = re.match(r"^(\d+)\s*(?:[\-\u2010-\u2015\u2212]|\.\.)\s*(\d+)$", cleaned)
+            if match:
+                return (int(match.group(1)), int(match.group(2)))
 
         return None
 
