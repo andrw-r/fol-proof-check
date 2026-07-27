@@ -393,6 +393,63 @@
                     }
                 }
             }
+            else if (e.key === 'Backspace') {
+                const path = e.composedPath();
+                const target = path[0];
+                
+                // Find the host wired-input element if target is inside shadow DOM
+                let hostElement = target;
+                while (hostElement && hostElement !== document && !hostElement.classList?.contains('formula-input')) {
+                    hostElement = hostElement.host || hostElement.parentNode;
+                }
+                
+                if (hostElement && hostElement.classList.contains('formula-input')) {
+                    const row = hostElement.closest('.proof-row-container');
+                    
+                    if (row) {
+                        const rowIndex = parseInt(row.querySelector('.proof-row').dataset.index);
+                        const isLastRow = rowIndex === proofState.length - 1;
+                        
+                        if (isLastRow && proofState.length > 1) {
+                            // Get current line values
+                            const formulaInput = document.getElementById(`formula-${rowIndex}`);
+                            const ruleInput = document.getElementById(`rule-${rowIndex}`);
+                            const refsInput = document.getElementById(`refs-${rowIndex}`);
+                            
+                            const formulaValue = formulaInput?.value?.trim() || '';
+                            const ruleValue = (ruleInput?.value?.trim() || '').toUpperCase();
+                            const refsValue = refsInput?.value?.trim() || '';
+                            
+                            // Check if line meets deletion criteria
+                            if (formulaValue === '' && 
+                                refsValue === '' && 
+                                (ruleValue === '' || ruleValue === 'PREMISE')) {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                
+                                // Remove the line
+                                proofState.pop();
+                                renderProof();
+                                
+                                // Focus refs input of new last line
+                                requestAnimationFrame(() => {
+                                    const newLastIndex = proofState.length - 1;
+                                    const prevRefsInput = document.getElementById(`refs-${newLastIndex}`);
+                                    if (prevRefsInput) {
+                                        // Find inner input in Shadow DOM
+                                        const innerInput = prevRefsInput.shadowRoot?.querySelector('input');
+                                        if (innerInput) {
+                                            innerInput.focus();
+                                        } else {
+                                            prevRefsInput.focus();
+                                        }
+                                    }
+                                });
+                            }
+                        }
+                    }
+                }
+            }
         });
         
         // Formula normalization helper
