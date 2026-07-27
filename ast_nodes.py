@@ -140,10 +140,13 @@ class ProofLine:
     line_number: int
     formula: Formula
     rule: InferenceRule
-    premises: List[int]
+    premises: List[Union[int, Tuple[int, int]]]
 
     def __str__(self) -> str:
-        premises_str = ", ".join(map(str, self.premises)) if self.premises else ""
+        premises_str = ", ".join(
+            f"{ref[0]}-{ref[1]}" if isinstance(ref, tuple) else str(ref) 
+            for ref in self.premises
+        ) if self.premises else ""
         return f"{self.line_number}: {self.formula}   [{self.rule.value}{f' from {premises_str}' if premises_str else ''}]"
 
 @dataclass(frozen=True)
