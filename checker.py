@@ -109,7 +109,7 @@ def extract_term(pattern: Union[Term, Formula], instance: Union[Term, Formula], 
     return None
 
 
-def verify_line(proof: Proof, line_index: int, scope_manager: ScopeManager) -> None:
+def verify_line(proof: Proof, line_index: int, scope_manager: ScopeManager, lines_by_number: Dict[int, ProofLine]) -> None:
     """Strictly verify a proof line with scope management"""
     line = proof.lines[line_index]
     line_num = line.line_number
@@ -182,12 +182,12 @@ def verify_line(proof: Proof, line_index: int, scope_manager: ScopeManager) -> N
             raise VerificationError(f"Line {line_num}: →I must be applied to an implication")
 
         # Verify assumption matches left side
-        assumption = proof.lines_by_number[start].formula
+        assumption = lines_by_number[start].formula
         if line.formula.left != assumption:
             raise VerificationError(f"Line {line_num}: Assumption {start} ({assumption}) ≠ left side ({line.formula.left})")
 
         # Verify conclusion matches right side
-        conclusion = proof.lines_by_number[end].formula
+        conclusion = lines_by_number[end].formula
         if line.formula.right != conclusion:
             raise VerificationError(f"Line {line_num}: Conclusion {end} ({conclusion}) ≠ right side ({line.formula.right})")
 
@@ -281,7 +281,7 @@ def verify_line(proof: Proof, line_index: int, scope_manager: ScopeManager) -> N
         
         start, end = line.premises[0]
         # Verify the subproof contains a contradiction (⊥)
-        conclusion = proof.lines_by_number[end].formula
+        conclusion = lines_by_number[end].formula
         if not isinstance(conclusion, Not) and conclusion != CONTRADICTION:
             raise VerificationError(f"Line {line_num}: ¬I subproof must end with a contradiction")
         
@@ -289,7 +289,7 @@ def verify_line(proof: Proof, line_index: int, scope_manager: ScopeManager) -> N
             raise VerificationError(f"Line {line_num}: ¬I conclusion must be a negation")
         
         # Verify assumption matches the negated formula
-        assumption = proof.lines_by_number[start].formula
+        assumption = lines_by_number[start].formula
         if line.formula.formula != assumption:
             raise VerificationError(f"Line {line_num}: Negation conclusion does not match assumption")
     
@@ -357,18 +357,18 @@ def verify_line(proof: Proof, line_index: int, scope_manager: ScopeManager) -> N
             raise VerificationError(f"Line {line_num}: ∨E requires exactly two subproof ranges after the disjunction")
         # Verify first subproof assumes left disjunct and concludes line.formula
         start1, end1 = subproof_refs[0]
-        ass1 = proof.lines_by_number[start1].formula
+        ass1 = lines_by_number[start1].formula
         if ass1 != disj.left:
             raise VerificationError(f"Line {line_num}: ∨E first subproof must assume left disjunct ({disj.left})")
-        conc1 = proof.lines_by_number[end1].formula
+        conc1 = lines_by_number[end1].formula
         if conc1 != line.formula:
             raise VerificationError(f"Line {line_num}: ∨E first subproof must conclude the same as the current line")
         # Verify second subproof assumes right disjunct and concludes line.formula
         start2, end2 = subproof_refs[1]
-        ass2 = proof.lines_by_number[start2].formula
+        ass2 = lines_by_number[start2].formula
         if ass2 != disj.right:
             raise VerificationError(f"Line {line_num}: ∨E second subproof must assume right disjunct ({disj.right})")
-        conc2 = proof.lines_by_number[end2].formula
+        conc2 = lines_by_number[end2].formula
         if conc2 != line.formula:
             raise VerificationError(f"Line {line_num}: ∨E second subproof must conclude the same as the current line")
 
@@ -387,14 +387,14 @@ def verify_line(proof: Proof, line_index: int, scope_manager: ScopeManager) -> N
             raise VerificationError(f"Line {line_num}: ↔I conclusion must be (A→B) ∧ (B→A)")
         # Verify first subproof: A -> B
         start1, end1 = line.premises[0]
-        ass1 = proof.lines_by_number[start1].formula
-        conc1 = proof.lines_by_number[end1].formula
+        ass1 = lines_by_number[start1].formula
+        conc1 = lines_by_number[end1].formula
         if line.formula.left.left != ass1 or line.formula.left.right != conc1:
             raise VerificationError(f"Line {line_num}: First subproof must prove A→B")
         # Verify second subproof: B -> A
         start2, end2 = line.premises[1]
-        ass2 = proof.lines_by_number[start2].formula
-        conc2 = proof.lines_by_number[end2].formula
+        ass2 = lines_by_number[start2].formula
+        conc2 = lines_by_number[end2].formula
         if line.formula.right.left != ass2 or line.formula.right.right != conc2:
             raise VerificationError(f"Line {line_num}: Second subproof must prove B→A")
 
@@ -432,7 +432,7 @@ def verify_line(proof: Proof, line_index: int, scope_manager: ScopeManager) -> N
         # Verify that the variable is not free in any undischarged assumption
         var = line.formula.variable
         # Check all active assumptions (including premises) that are still in scope
-        active_assumptions = [proof.lines_by_number[ln].formula for ln in scope_manager.accessible_lines() if ln < line_num]
+        active_assumptions = [lines_by_number[ln].formula for ln in scope_manager.accessible_lines() if ln < line_num]
         # (active assumptions include all lines that remain visible)
         for assump in active_assumptions:
             if var in free_variables(assump):
@@ -461,7 +461,7 @@ def verify_line(proof: Proof, line_index: int, scope_manager: ScopeManager) -> N
         if len(line.premises[1:]) != 1 or not isinstance(line.premises[1], tuple):
             raise VerificationError(f"Line {line_num}: ∃E requires exactly one subproof after the existential")
         start, end = line.premises[1]
-        assumption = proof.lines_by_number[start].formula
+        assumption = lines_by_number[start].formula
         # The assumption should be the body of the existential with the variable replaced by a fresh constant
         # For simplicity, we check that the existential variable is not free in the conclusion
         var = exists_formula.variable
@@ -474,7 +474,7 @@ def verify_line(proof: Proof, line_index: int, scope_manager: ScopeManager) -> N
         if assumption != exists_formula.formula:
             raise VerificationError(f"Line {line_num}: Subproof assumption must be the body of the existential")
         # Verify that the subproof conclusion matches the current line
-        subproof_conclusion = proof.lines_by_number[end].formula
+        subproof_conclusion = lines_by_number[end].formula
         if subproof_conclusion != conclusion:
             raise VerificationError(f"Line {line_num}: Subproof conclusion must match the current line")
 
@@ -488,12 +488,12 @@ def verify_proof(proof: Proof) -> Tuple[bool, List[str]]:
     errors = []
     scope_manager = ScopeManager()
     
-    # Create line number to ProofLine mapping
-    proof.lines_by_number = {line.line_number: line for line in proof.lines}
+    # Create local line number to ProofLine mapping
+    lines_by_number = {line.line_number: line for line in proof.lines}
     
     for i, line in enumerate(proof.lines):
         try:
-            verify_line(proof, i, scope_manager)
+            verify_line(proof, i, scope_manager, lines_by_number)
         except VerificationError as e:
             errors.append(str(e))
     
