@@ -1,6 +1,10 @@
 import re
 from typing import List, Tuple, Optional
-from ast_nodes import Proof, Predicate, Variable
+from ast_nodes import (
+    Proof, Predicate, Variable, 
+    Formula, ForAll, Exists, 
+    Implies, Or, And, Not
+)
 
 class Token:
     def __init__(self, type: str, value: str):
