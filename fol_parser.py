@@ -1,5 +1,5 @@
 import re
-from typing import List, Tuple, Optional
+from typing import List, Tuple, Optional, Union
 from ast_nodes import (
     Proof, Predicate, Variable, 
     Formula, ForAll, Exists, 
