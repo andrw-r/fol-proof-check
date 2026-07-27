@@ -7,6 +7,13 @@ class VerificationError(Exception):
     """Exception raised during proof verification with detailed message"""
     pass
 
+def find_conflicting_subproof(line_num: int, discharged_ranges: List[Tuple[int, int]]) -> Optional[Tuple[int, int]]:
+    """Find the subproof range that contains a given line number"""
+    for start, end in discharged_ranges:
+        if start <= line_num <= end:
+            return (start, end)
+    return None
+
 class ScopeManager:
     def __init__(self):
         self.scope_stack = [[]]  # Start with global scope
@@ -19,9 +26,10 @@ class ScopeManager:
         self.scope_stack.append([])
         
     def exit_subproof(self):
-        """Pop the current subproof scope"""
+        """Pop the current subproof scope and return its lines"""
         if len(self.scope_stack) > 1:
-            self.scope_stack.pop()
+            return self.scope_stack.pop()
+        return None
         
     def accessible_lines(self) -> Set[int]:
         """Get all lines accessible in current scope context"""
@@ -182,6 +190,7 @@ def verify_proof(proof: Proof) -> Tuple[bool, List[str]]:
     # Map: line_number -> line index in proof.lines
     line_num_to_index = {line.line_number: i for i, line in enumerate(proof.lines)}
     scope_manager = ScopeManager()
+    discharged_ranges = []  # Track discharged subproof ranges
     
     # Rules that open subproofs (assumption-based rules)
     SUBPROOF_OPEN_RULES = {
@@ -208,7 +217,16 @@ def verify_proof(proof: Proof) -> Tuple[bool, List[str]]:
                 continue
                 
             if prem_num not in accessible:
-                errors.append(f"Line {current_line_num}: Cannot reference line {prem_num} - out of scope or inside closed subproof")
+                # Check if premise is in a discharged subproof
+                conflict_range = find_conflicting_subproof(prem_num, discharged_ranges)
+                if conflict_range:
+                    start, end = conflict_range
+                    errors.append(
+                        f"Line {current_line_num}: Cannot reference line {prem_num} because "
+                        f"it is inside discharged subproof {start}-{end}."
+                    )
+                else:
+                    errors.append(f"Line {current_line_num}: Cannot reference line {prem_num} - out of scope")
         
         # 2. Add current line to scope before processing rules
         scope_manager.add_line(current_line_num)
@@ -219,8 +237,12 @@ def verify_proof(proof: Proof) -> Tuple[bool, List[str]]:
             scope_manager.enter_subproof()
             
         if line.rule in SUBPROOF_CLOSE_RULES:
-            # Exit current subproof
-            scope_manager.exit_subproof()
+            # Exit current subproof and record range
+            popped_scope = scope_manager.exit_subproof()
+            if popped_scope:
+                start = min(popped_scope)
+                end = max(popped_scope)
+                discharged_ranges.append((start, end))
         
         # 4. Verify line derivation
         try:
