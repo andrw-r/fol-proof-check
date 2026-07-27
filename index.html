@@ -103,16 +103,21 @@
             cursor: pointer;
         }
 
-        /* --- wired-icon-button delete button styling --- */
+        /* --- Updated wired-icon-button delete button styling --- */
         wired-icon-button.delete-btn {
             --wired-icon-size: 18px;
-            --wired-item-icon-color: #222; /* Dark high-contrast ink */
+            --wired-item-icon-color: #000000 !important;
             min-width: 30px;
             min-height: 30px;
             padding: 5px;
             margin: 0 5px;
             background: transparent;
             transition: color 0.2s;
+            color: #000000 !important;
+            stroke: #000000 !important;
+            fill: #000000 !important;
+            --wired-icon-color: #000000 !important;
+            opacity: 1 !important;
         }
 
         wired-icon-button.delete-btn::part(slot) {
@@ -121,10 +126,15 @@
             display: flex;
             justify-content: center;
             align-items: center;
+            color: #000000 !important;
         }
 
         wired-icon-button.delete-btn:hover {
-            --wired-item-icon-color: #c0392b; /* Rich red on hover */
+            --wired-item-icon-color: #c0392b !important;
+            color: #c0392b !important;
+            stroke: #c0392b !important;
+            fill: #c0392b !important;
+            --wired-icon-color: #c0392b !important;
         }
         /* --- end delete button styling --- */
     </style>
