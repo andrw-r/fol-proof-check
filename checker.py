@@ -149,15 +149,12 @@ def verify_line(proof: Proof, line_index: int) -> None:
             if substituted != premises[0]:
                 raise VerificationError(f"Substituted formula {substituted} doesn't match premise")
 
-def is_accessible(referenced_line: int, current_line: int, subproof_ranges: List[Tuple[int, int]]) -> bool:
-    """Check if referenced_line is accessible from current_line given closed subproofs"""
-    # Check if referenced_line is inside any closed subproof
+def find_conflicting_subproof(line_num: int, subproof_ranges: List[Tuple[int, int]]) -> Optional[Tuple[int, int]]:
+    """Find the subproof range that contains a given line number"""
     for start, end in subproof_ranges:
-        if start <= referenced_line < end:
-            # Referenced line is in subproof, check if current line is in same subproof
-            if not (start <= current_line < end):
-                return False
-    return True
+        if start <= line_num <= end:
+            return (start, end)
+    return None
 
 def verify_proof(proof: Proof) -> Tuple[bool, List[str]]:
     """Verify entire proof with subproof scope tracking"""
@@ -183,9 +180,11 @@ def verify_proof(proof: Proof) -> Tuple[bool, List[str]]:
                 errors.append(f"Line {line.line_number}: Premise {prem_num} appears after current line")
                 continue
                 
-            # Check if premise is in any closed subproof
-            if not is_accessible(prem_line.line_number, line.line_number, subproof_ranges):
-                errors.append(f"Line {line.line_number}: Premise {prem_num} is inside a closed subproof and cannot be referenced")
+            # Check if premise is in any discharged subproof
+            conflict_range = find_conflicting_subproof(prem_line.line_number, subproof_ranges)
+            if conflict_range:
+                start, end = conflict_range
+                errors.append(f"Line {line.line_number}: Cannot reference line {prem_num} because it is inside discharged subproof {start}-{end}.")
         
         # If line closes a subproof, record its range
         if line.rule in {InferenceRule.CONDITIONAL_INTRO, 
@@ -201,7 +200,7 @@ def verify_proof(proof: Proof) -> Tuple[bool, List[str]]:
                     break
                     
             if subproof_start is not None:
-                # Record subproof range (start inclusive, current exclusive)
+                # Record subproof range (start inclusive, end inclusive)
                 subproof_ranges.append((subproof_start, line.line_number))
     
         # Verify line derivation
