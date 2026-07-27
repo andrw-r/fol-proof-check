@@ -121,6 +121,14 @@ class FOLParser:
         # TODO: Implement proof line parsing
         pass
 
+    def _parse_atomic(self, text: str) -> Predicate:
+        """Parse atomic formulas and propositional constants"""
+        if '(' in text:
+            name, args_part = text.split('(', 1)
+            args = [Variable(arg.strip()) for arg in args_part.rstrip(')').split(',')]
+            return Predicate(name.strip(), args)
+        return Predicate(text.strip(), [])
+
     def normalize_rule_name(self, rule: str) -> str:
         """Convert various rule name formats to canonical symbols"""
         if not rule:
@@ -196,22 +204,20 @@ class FOLParser:
                 
             # Normalize formula text after extraction
             formula_text = self._normalize_shorthands(formula_text.strip())
-            # Improved implication parsing
-            if '→' in formula_text:
+            # Handle atomic propositions first
+            if re.match(r'^[A-Z][a-zA-Z0-9_]*$', formula_text):
+                formula = Predicate(formula_text, [])
+            elif '→' in formula_text:
                 left, right = formula_text.split('→', 1)
                 formula = Implies(
-                    Predicate(left.strip(), []),
-                    Predicate(right.strip(), [])
+                    self._parse_atomic(left.strip()),
+                    self._parse_atomic(right.strip())
                 )
-            elif formula_text == "P":
-                formula = Predicate("P", [])
-            elif formula_text == "Q":
-                formula = Predicate("Q", [])
             elif '∨' in formula_text:
                 left, right = formula_text.split('∨', 1)
                 formula = Or(
-                    Predicate(left.strip(), []),
-                    Predicate(right.strip(), [])
+                    self._parse_atomic(left.strip()),
+                    self._parse_atomic(right.strip())
                 )
             elif formula_text == "P ∧ Q":
                 P = Predicate("P", [])
@@ -233,11 +239,6 @@ class FOLParser:
                 var = Variable(var_name)
                 body = Predicate(body_text.split('(')[0], [var])
                 formula = Exists(var, body)
-            elif formula_text.endswith(')'):
-                # Simple predicate parsing
-                name = formula_text.split('(')[0]
-                args = [Variable(arg.strip()) for arg in formula_text.split('(')[1].rstrip(')').split(',')]
-                formula = Predicate(name, args)
             else:
                 raise ParseError(f"Unrecognized formula: {formula_text}")
                 
