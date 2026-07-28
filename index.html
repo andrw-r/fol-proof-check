@@ -27,13 +27,33 @@
         /* Updated Fitch bar styling */
         .proof-row-container {
             position: relative;
-            margin-bottom: 8px;
+            margin-bottom: 0; /* CHANGED: Remove vertical gaps */
+            padding: 0 0 2px 0; /* Add small vertical padding */
         }
         
         .proof-row {
             display: flex;
             align-items: center;
             gap: 8px;
+            padding: 6px 0; /* CHANGED: Create vertical spacing inside */
+            margin-bottom: 0; /* REMOVED: Outer margins create gaps */
+            position: relative; /* Required for border positioning */
+        }
+        
+        /* Make vertical bars span full row height */
+        .proof-row::before {
+            content: '';
+            position: absolute;
+            left: calc(24px * var(--depth-level));
+            top: 0;
+            bottom: 0;
+            border-left: 2px solid #222;
+        }
+        
+        /* Remove old border-left styles */
+        .proof-row[style*="border-left"] {
+            border-left: none !important;
+            padding-left: 0 !important;
         }
         
         .subproof-indent {
@@ -213,6 +233,9 @@
                 const indentPx = line.depth * 24;
                 const borderStyle = line.depth > 0 ? 'border-left: 2px solid #222; padding-left: 12px;' : '';
                 row.setAttribute('style', `margin-left: ${indentPx}px; ${borderStyle} margin-bottom: 8px; display: flex; align-items: center; gap: 8px;`);
+                
+                // Set CSS variable for depth level (used by ::before)
+                row.style.setProperty('--depth-level', line.depth);
                 
                 row.innerHTML = `
                     <div class="line-number">${index + 1}.</div>
