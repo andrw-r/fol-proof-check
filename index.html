@@ -231,6 +231,12 @@
             let depthCounter = 0;
 
             proofState.forEach((line, index) => {
+                // Handle adjacent subproof starts
+                if (line.isSubproofStart && depthCounter === line.depth && line.depth > 0) {
+                    stack.pop();
+                    depthCounter--;
+                }
+
                 // Create subproof containers as needed
                 while (depthCounter < line.depth) {
                     const subproof = document.createElement('div');
@@ -363,7 +369,8 @@
         
         newSubproofBtn.addEventListener('click', () => {
             currentDepth++;
-            addProofLine();
+            const newLine = addProofLine();
+            newLine.isSubproofStart = true;  // Mark as subproof start
             endSubproofBtn.disabled = false;
         });
         
