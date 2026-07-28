@@ -37,23 +37,23 @@
             display: flex;
             align-items: center;        /* Vertically center contents */
             margin: 0;                  /* Reset margins */
-            padding: 4px 0;             /* Maintain vertical spacing */
+            padding: 2px 0;             /* Maintain vertical spacing */
             gap: 8px;                   /* Space between row elements */
             width: 100%;                /* Full width for even stretching */
+            align-items: stretch;       /* Vertical stretching */
         }
         
-        /* Make depth line indicators stretch seamlessly */
+        /* Remove the old ::before style */
         .proof-row::before {
-            content: '';
-            position: absolute;
-            left: calc(24px * var(--depth-level));
-            top: 0;
-            bottom: 0;                 /* Full vertical coverage */
-            border-left: 2px solid #222;
-            margin: 0 4px;             /* Add small horizontal breathing space */
-            padding: 0;                /* Remove padding */
-            align-self: stretch;       /* Match row height */
-            height: auto !important;   /* Override any fixed heights */
+            content: none !important;
+        }
+
+        .depth-bar {
+            display: block;
+            width: 2px;
+            background-color: #000;
+            align-self: stretch;  /* Make bar stretch vertically */
+            height: auto;         /* Override any fixed heights */
         }
 
         /* Normalize input element alignment */
@@ -95,9 +95,10 @@
             display: none;  /* Hide result container when empty */
         }
         .line-number {
-            width: 40px;
+            min-width: 40px;      /* Fixed width */
             text-align: center;
             font-weight: bold;
+            padding: 0 5px;       /* Better spacing */
         }
         .action-buttons {
             display: flex;
@@ -224,43 +225,56 @@
                 row.className = 'proof-row';
                 row.dataset.index = index;
                 
-                // Apply visual nesting
-                const indentPx = line.depth * 24;
-                const borderStyle = line.depth > 0 ? 'border-left: 2px solid #222; padding-left: 12px;' : '';
-                row.setAttribute('style', `margin-left: ${indentPx}px; ${borderStyle} margin-bottom: 8px; display: flex; align-items: center; gap: 8px;`);
+                // Create depth bars - one bar per depth level
+                for (let i = 0; i < line.depth; i++) {
+                    const bar = document.createElement('div');
+                    bar.className = 'depth-bar';
+                    bar.style.margin = '0 6px';
+                    row.appendChild(bar);
+                }
                 
-                // Set CSS variable for depth level (used by ::before)
-                row.style.setProperty('--depth-level', line.depth);
+                // Create div for line number
+                const lineNumber = document.createElement('div');
+                lineNumber.className = 'line-number';
+                lineNumber.textContent = `${index + 1}.`;
+                row.appendChild(lineNumber);
                 
-                row.innerHTML = `
-                    <div class="line-number">${index + 1}.</div>
-                    <wired-input class="formula-input" 
-                                 placeholder="Formula"
-                                 data-field="formula"
-                                 id="formula-${index}"></wired-input>
-                    <wired-input class="rule-input" 
-                                 placeholder="Rule"
-                                 data-field="rule"
-                                 id="rule-${index}"></wired-input>
-                    <wired-input class="refs-input" 
-                                 placeholder="Refs"
-                                 data-field="refs"
-                                 id="refs-${index}"></wired-input>
-                    <wired-icon-button class="delete-btn" id="delete-btn-${index}">✕</wired-icon-button>
-                `;
-                
-                // Initialize values after element creation
-                const formulaInput = row.querySelector(`#formula-${index}`);
-                const ruleInput = row.querySelector(`#rule-${index}`);
-                const refsInput = row.querySelector(`#refs-${index}`);
-                
+                // Create formula input
+                const formulaInput = document.createElement('wired-input');
+                formulaInput.className = 'formula-input';
+                formulaInput.placeholder = 'Formula';
+                formulaInput.dataset.field = 'formula';
+                formulaInput.id = `formula-${index}`;
                 formulaInput.value = line.formula;
-                ruleInput.value = line.rule;
-                refsInput.value = line.refs;
+                row.appendChild(formulaInput);
                 
-                // Add input handlers for wired-input
-                const inputs = row.querySelectorAll('wired-input');
-                inputs.forEach(input => {
+                // Create rule input
+                const ruleInput = document.createElement('wired-input');
+                ruleInput.className = 'rule-input';
+                ruleInput.placeholder = 'Rule';
+                ruleInput.dataset.field = 'rule';
+                ruleInput.id = `rule-${index}`;
+                ruleInput.value = line.rule;
+                row.appendChild(ruleInput);
+                
+                // Create refs input
+                const refsInput = document.createElement('wired-input');
+                refsInput.className = 'refs-input';
+                refsInput.placeholder = 'Refs';
+                refsInput.dataset.field = 'refs';
+                refsInput.id = `refs-${index}`;
+                refsInput.value = line.refs;
+                row.appendChild(refsInput);
+                
+                // Create delete button
+                const deleteBtn = document.createElement('wired-icon-button');
+                deleteBtn.className = 'delete-btn';
+                deleteBtn.id = `delete-btn-${index}`;
+                deleteBtn.textContent = '✕';
+                row.appendChild(deleteBtn);
+                
+                // Add input handlers
+                [formulaInput, ruleInput, refsInput].forEach(input => {
                     input.addEventListener('input', (e) => {
                         const field = e.target.dataset.field;
                         proofState[index][field] = e.target.value;
@@ -268,7 +282,6 @@
                 });
                 
                 // Add delete handler with subproof cascade
-                const deleteBtn = row.querySelector('wired-icon-button.delete-btn');
                 deleteBtn.addEventListener('click', () => {
                     const targetDepth = proofState[index].depth;
                     let isSubproofStart = false;
