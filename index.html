@@ -163,6 +163,17 @@
             cursor: pointer;
         }
         /* --- end Verify button styling --- */
+
+        /* Subproof container */
+        .subproof {
+            border-left: 2px solid #000;
+            padding-left: 12px;
+            margin-left: 8px;
+            margin-top: 2px;
+            margin-bottom: 2px;
+            display: flex;
+            flex-direction: column;
+        }
     </style>
 </head>
 <body>
@@ -216,30 +227,37 @@
         // Render all proof lines with proper Fitch bars
         function renderProof() {
             proofBuilder.innerHTML = '';
-            
+            const stack = [proofBuilder]; // Start with proofBuilder as root container
+            let depthCounter = 0;
+
             proofState.forEach((line, index) => {
-                const container = document.createElement('div');
-                container.className = 'proof-row-container';
-                
+                // Create subproof containers as needed
+                while (depthCounter < line.depth) {
+                    const subproof = document.createElement('div');
+                    subproof.className = 'subproof';
+                    stack[stack.length - 1].appendChild(subproof);
+                    stack.push(subproof);
+                    depthCounter++;
+                }
+
+                // Close subproofs when depth decreases
+                while (depthCounter > line.depth) {
+                    stack.pop();
+                    depthCounter--;
+                }
+
+                // Create proof row
                 const row = document.createElement('div');
                 row.className = 'proof-row';
                 row.dataset.index = index;
-                
-                // Create depth bars - one bar per depth level
-                for (let i = 0; i < line.depth; i++) {
-                    const bar = document.createElement('div');
-                    bar.className = 'depth-bar';
-                    bar.style.margin = '0 6px';
-                    row.appendChild(bar);
-                }
-                
-                // Create div for line number
+
+                // Line number
                 const lineNumber = document.createElement('div');
                 lineNumber.className = 'line-number';
                 lineNumber.textContent = `${index + 1}.`;
                 row.appendChild(lineNumber);
-                
-                // Create formula input
+
+                // Formula input
                 const formulaInput = document.createElement('wired-input');
                 formulaInput.className = 'formula-input';
                 formulaInput.placeholder = 'Formula';
@@ -247,8 +265,8 @@
                 formulaInput.id = `formula-${index}`;
                 formulaInput.value = line.formula;
                 row.appendChild(formulaInput);
-                
-                // Create rule input
+
+                // Rule input
                 const ruleInput = document.createElement('wired-input');
                 ruleInput.className = 'rule-input';
                 ruleInput.placeholder = 'Rule';
@@ -256,8 +274,8 @@
                 ruleInput.id = `rule-${index}`;
                 ruleInput.value = line.rule;
                 row.appendChild(ruleInput);
-                
-                // Create refs input
+
+                // Refs input
                 const refsInput = document.createElement('wired-input');
                 refsInput.className = 'refs-input';
                 refsInput.placeholder = 'Refs';
@@ -265,28 +283,26 @@
                 refsInput.id = `refs-${index}`;
                 refsInput.value = line.refs;
                 row.appendChild(refsInput);
-                
-                // Create delete button
+
+                // Delete button
                 const deleteBtn = document.createElement('wired-icon-button');
                 deleteBtn.className = 'delete-btn';
                 deleteBtn.id = `delete-btn-${index}`;
                 deleteBtn.textContent = '✕';
                 row.appendChild(deleteBtn);
-                
-                // Add input handlers
+
+                // Input handlers
                 [formulaInput, ruleInput, refsInput].forEach(input => {
                     input.addEventListener('input', (e) => {
-                        const field = e.target.dataset.field;
-                        proofState[index][field] = e.target.value;
+                        proofState[index][e.target.dataset.field] = e.target.value;
                     });
                 });
-                
-                // Add delete handler with subproof cascade
+
+                // Delete handler
                 deleteBtn.addEventListener('click', () => {
                     const targetDepth = proofState[index].depth;
                     let isSubproofStart = false;
 
-                    // Determine if this line starts a subproof
                     if (index === 0 && targetDepth > 0) {
                         isSubproofStart = true;
                     } else if (index > 0) {
@@ -295,7 +311,6 @@
                     }
 
                     if (isSubproofStart) {
-                        // Find all lines in this subproof block
                         let endIndex = index + 1;
                         while (endIndex < proofState.length && 
                                proofState[endIndex].depth >= targetDepth) {
@@ -303,11 +318,9 @@
                         }
                         proofState.splice(index, endIndex - index);
                     } else {
-                        // Regular single-line deletion
                         proofState.splice(index, 1);
                     }
 
-                    // Update global state
                     currentDepth = proofState.length > 0 
                         ? proofState[proofState.length - 1].depth 
                         : 0;
@@ -315,12 +328,15 @@
                     
                     renderProof();
                 });
-                
-                container.appendChild(row);
-                proofBuilder.appendChild(container);
+
+                // Append row to current container
+                stack[stack.length - 1].appendChild(row);
             });
-            
-            // Update END SUBPROOF button state
+
+            // Update global currentDepth and button state
+            currentDepth = proofState.length > 0 
+                ? proofState[proofState.length - 1].depth 
+                : 0;
             endSubproofBtn.disabled = currentDepth === 0;
         }
         
@@ -435,10 +451,10 @@
                 }
                 
                 if (hostElement && hostElement.classList.contains('refs-input')) {
-                    const row = hostElement.closest('.proof-row-container');
+                    const row = hostElement.closest('.proof-row');
                     
                     if (row) {
-                        const rowIndex = parseInt(row.querySelector('.proof-row').dataset.index);
+                        const rowIndex = parseInt(row.dataset.index);
                         const isLastRow = rowIndex === proofState.length - 1;
                         
                         if (isLastRow) {
@@ -484,10 +500,10 @@
                 }
                 
                 if (hostElement && hostElement.classList.contains('formula-input')) {
-                    const row = hostElement.closest('.proof-row-container');
+                    const row = hostElement.closest('.proof-row');
                     
                     if (row) {
-                        const rowIndex = parseInt(row.querySelector('.proof-row').dataset.index);
+                        const rowIndex = parseInt(row.dataset.index);
                         const isLastRow = rowIndex === proofState.length - 1;
                         
                         if (isLastRow && proofState.length > 1) {
