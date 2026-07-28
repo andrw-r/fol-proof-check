@@ -27,39 +27,46 @@
         /* Updated Fitch bar styling */
         .proof-row-container {
             position: relative;
-            margin-bottom: 0; /* CHANGED: Remove vertical gaps */
-            padding: 0 0 2px 0; /* Add small vertical padding */
+            display: flex;              /* Ensure flex context */
+            align-items: stretch;       /* Make children stretch vertically */
+            margin: 0;                  /* Remove default margins */
+            padding: 0;                 /* Reset padding */
         }
         
         .proof-row {
             display: flex;
-            align-items: center;
-            gap: 8px;
-            padding: 6px 0; /* CHANGED: Create vertical spacing inside */
-            margin-bottom: 0; /* REMOVED: Outer margins create gaps */
-            position: relative; /* Required for border positioning */
+            align-items: center;        /* Vertically center contents */
+            margin: 0;                  /* Reset margins */
+            padding: 4px 0;             /* Maintain vertical spacing */
+            gap: 8px;                   /* Space between row elements */
+            width: 100%;                /* Full width for even stretching */
         }
         
-        /* Make vertical bars span full row height */
+        /* Make depth line indicators stretch seamlessly */
         .proof-row::before {
             content: '';
             position: absolute;
             left: calc(24px * var(--depth-level));
             top: 0;
-            bottom: 0;
+            bottom: 0;                 /* Full vertical coverage */
             border-left: 2px solid #222;
+            margin: 0 4px;             /* Add small horizontal breathing space */
+            padding: 0;                /* Remove padding */
+            align-self: stretch;       /* Match row height */
+            height: auto !important;   /* Override any fixed heights */
+        }
+
+        /* Normalize input element alignment */
+        wired-input, wired-icon-button.delete-btn {
+            margin: 0;                 /* Remove default margins */
+            vertical-align: middle;     /* Align to middle baseline */
         }
         
-        /* Remove old border-left styles */
-        .proof-row[style*="border-left"] {
-            border-left: none !important;
-            padding-left: 0 !important;
+        /* Consistent input field heights */
+        wired-input {
+            height: 40px;              /* Fixed height for alignment */
         }
         
-        .subproof-indent {
-            border-left: 2px solid #222;
-            padding-left: 12px;
-        }
         body {
             font-family: 'Architects Daughter', cursive;
             display: flex;
@@ -86,18 +93,6 @@
         }
         #result-card:empty {
             display: none;  /* Hide result container when empty */
-        }
-        .proof-row {
-            display: flex;
-            align-items: center;
-            margin-bottom: 10px;
-            padding: 8px;
-            transition: all 0.2s;
-        }
-        .proof-row.subproof {
-            border-left: 2px solid #222;
-            padding-left: 15px;
-            margin-left: 10px;
         }
         .line-number {
             width: 40px;
